@@ -153,6 +153,9 @@ Variabili d'ambiente (le stesse di `backend/.env.example`):
 - `REFRESH_MINUTES` — minuti tra gli scan automatici (default 10)
 - `F1_REFRESH_SECONDS` — secondi tra i fast-scan dei prediction market F1/MLB (default 60, gratuito)
 - `WHALE_REFRESH_SECONDS` — secondi tra i poll del whale monitor Polymarket (default 30, gratuito)
+- `FOOTBALL_WINDOW_MINUTES` — da quanti minuti prima del calcio d'inizio il calcio (quote Pinnacle e
+  player props) viene tracciato (default 90: le quote si muovono all'uscita delle formazioni ufficiali);
+  gli altri sport restano a 60 minuti
 - `GAME_LINE_SOURCE` / `PROPLINE_ODDS_API_KEY` — fonte delle quote Pinnacle (1X2 / testa a testa e
   over/under principale) per tutto ciò che altrimenti usa OddsPapi: `propline` (default) o `oddspapi`,
   cambiabile dalla dashboard (Sport & mercati → Quote Pinnacle). PropLine usa una **key separata** da

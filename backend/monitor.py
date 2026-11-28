@@ -35,6 +35,10 @@ from prediction_markets import PredictionMarketsClient
 logger = logging.getLogger(__name__)
 
 WINDOW_SECONDS = 60 * 60
+# Football (game lines and player props) is tracked from 90 minutes out: its
+# prices move when the official line-ups come out, often before the last hour.
+FOOTBALL_WINDOW_SECONDS = int(os.environ.get("FOOTBALL_WINDOW_MINUTES", "90")) * 60
+FOOTBALL_SPORTS = {"football", "props_seriea", "props_epl", "props_ucl", "props_uel", "props_unl"}
 # Ignore matches about to start: leaves time to act and avoids tracking/alerting
 # a match that will have kicked off by the time you see it. 90s proved too tight
 # (a rate-limited scan + Telegram delivery can outlast it, and providers lag/shift
@@ -863,13 +867,14 @@ class TennisMonitor:
                 continue
             client = self.clients[prov]
             # Every sport - prediction markets (F1/MLB) included - uses the same
-            # 60-minute pre-match window: only events starting within the hour
-            # are tracked. (Prediction sports scan on the fast loop, so an
-            # imminent race/game is polled every F1_REFRESH_SECONDS rather than
-            # once per REFRESH_MINUTES.)
+            # 60-minute pre-match window (football: FOOTBALL_WINDOW_SECONDS):
+            # only events starting within it are tracked. (Prediction sports
+            # scan on the fast loop, so an imminent race/game is polled every
+            # F1_REFRESH_SECONDS rather than once per REFRESH_MINUTES.)
+            sport_end = now_ts + FOOTBALL_WINDOW_SECONDS if sport in FOOTBALL_SPORTS else end_ts
             raw: list[dict] | None = None
             try:
-                raw = await client.get_pinnacle_matches(sport, window_start, end_ts, whitelist)
+                raw = await client.get_pinnacle_matches(sport, window_start, sport_end, whitelist)
             except Exception as e:
                 logger.warning("scan sport=%s provider=%s failed: %s", sport, prov, e)
                 sport_errors[sport] = str(e)
