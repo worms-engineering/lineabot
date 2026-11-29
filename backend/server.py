@@ -139,6 +139,7 @@ class SettingsIn(BaseModel):
     basketball_enabled: bool | None = None
     football_enabled: bool | None = None
     hockey_enabled: bool | None = None
+    nfl_enabled: bool | None = None
     volley_enabled: bool | None = None
     f1_enabled: bool | None = None
     mlb_enabled: bool | None = None
@@ -172,6 +173,7 @@ class SettingsOut(BaseModel):
     basketball_enabled: bool
     football_enabled: bool
     hockey_enabled: bool
+    nfl_enabled: bool
     volley_enabled: bool
     f1_enabled: bool
     mlb_enabled: bool
@@ -218,6 +220,7 @@ class StatusOut(BaseModel):
     basketball_enabled: bool
     football_enabled: bool
     hockey_enabled: bool
+    nfl_enabled: bool
     volley_enabled: bool
     f1_enabled: bool
     mlb_enabled: bool
@@ -269,7 +272,7 @@ def _quota_warning() -> str | None:
     # The client actually serving each sport this cycle (the scan plan swaps
     # OddsPapi for PropLine while PropLine is the game-line source).
     in_use = {prov for sport, prov, _ in monitor._scan_plan()
-              if sport in ("tennis", "basketball", "football", "hockey", "volley")}
+              if sport in ("tennis", "basketball", "football", "hockey", "volley", "nfl")}
     if ((monitor.props_nba_enabled or monitor.props_seriea_enabled
          or monitor.props_epl_enabled or monitor.props_ucl_enabled
          or monitor.props_uel_enabled or monitor.props_unl_enabled)
@@ -317,6 +320,7 @@ async def get_status():
         basketball_enabled=monitor.basketball_enabled,
         football_enabled=monitor.football_enabled,
         hockey_enabled=monitor.hockey_enabled,
+        nfl_enabled=monitor.nfl_enabled,
         volley_enabled=monitor.volley_enabled,
         f1_enabled=monitor.f1_enabled,
         mlb_enabled=monitor.mlb_enabled,
@@ -449,6 +453,7 @@ def _settings_out() -> SettingsOut:
         basketball_enabled=monitor.basketball_enabled,
         football_enabled=monitor.football_enabled,
         hockey_enabled=monitor.hockey_enabled,
+        nfl_enabled=monitor.nfl_enabled,
         volley_enabled=monitor.volley_enabled,
         f1_enabled=monitor.f1_enabled,
         mlb_enabled=monitor.mlb_enabled,
@@ -528,6 +533,7 @@ async def update_settings(body: SettingsIn):
         basketball_enabled=body.basketball_enabled,
         football_enabled=body.football_enabled,
         hockey_enabled=body.hockey_enabled,
+        nfl_enabled=body.nfl_enabled,
         volley_enabled=body.volley_enabled,
         f1_enabled=body.f1_enabled,
         mlb_enabled=body.mlb_enabled,

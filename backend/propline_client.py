@@ -142,6 +142,10 @@ SOCCER_SPORT_KEYS = [
     ("champions league", "soccer_uefa_champions_league"),
     ("europa league", "soccer_uefa_europa_league"),
     ("conference league", "soccer_uefa_conference_league"),
+    ("championship", "soccer_championship"),
+    ("dfb", "soccer_germany_dfb_pokal"),
+    ("süper lig", "soccer_turkey_super_lig"),
+    ("super lig", "soccer_turkey_super_lig"),
 ]
 XCHECK_TTL = 60.0              # share one odds read between alerts of a scan
 SPORTS_LIST_TTL = 24 * 3600.0  # /v1/sports barely changes

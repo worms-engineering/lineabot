@@ -203,7 +203,7 @@ class Resp:
 
 
 SPORT_FLAGS = ("outright", "whale", "nba_props", "f1", "mlb", "tennis", "basketball",
-               "football", "hockey", "volley")
+               "football", "hockey", "volley", "nfl")
 
 
 def props_only_monitor(mon, db, propline, threshold=0.04):

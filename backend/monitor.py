@@ -192,6 +192,11 @@ FOOTBALL_WHITELIST_ODDSPAPI = [
     ("spain", "la liga"),
     ("italy", "serie a"),
     ("italy", "coppa italia"),  # exact match: excludes "Coppa Italia Serie C"
+    # added 2026-11-29 (Pinnacle + Italian books): English second tier, German
+    # cup, Turkish top flight. Exact names, so no Championship of other nations.
+    ("england", "championship"),
+    ("germany", "dfb pokal"),
+    ("turk", "super lig"),
     # Italian second and third tier: "Serie B" (+ its playoffs) and every
     # "Serie C" group / playoff round. Prefix match, so not "Coppa Italia
     # Serie C"; women's / Primavera editions never match (_NOT_SENIOR).
@@ -231,6 +236,7 @@ SPORT_META = {
     "basketball": {"label": "Basket", "emoji": "🏀"},
     "football": {"label": "Calcio", "emoji": "⚽"},
     "hockey": {"label": "Hockey", "emoji": "🏒"},
+    "nfl": {"label": "NFL", "emoji": "🏈"},
     "volley": {"label": "Volley", "emoji": "🏐"},
     "f1": {"label": "Formula 1", "emoji": "🏎️"},
     "mlb": {"label": "MLB", "emoji": "⚾"},
@@ -367,6 +373,7 @@ class TennisMonitor:
         self.basketball_enabled = True
         self.football_enabled = True
         self.hockey_enabled = True
+        self.nfl_enabled = True
         self.volley_enabled = True
         self.f1_enabled = True
         self.mlb_enabled = True
@@ -428,7 +435,8 @@ class TennisMonitor:
 
     @property
     def game_lines_via_propline(self) -> bool:
-        return self.game_line_source == "propline" and bool(self.clients["propline_odds"].api_key)
+        client = self.clients.get("propline_odds")
+        return self.game_line_source == "propline" and bool(getattr(client, "api_key", None))
 
     async def close(self):
         for c in self.clients.values():
@@ -454,6 +462,8 @@ class TennisMonitor:
                 self.football_enabled = bool(cfg["football_enabled"])
             if "hockey_enabled" in cfg:
                 self.hockey_enabled = bool(cfg["hockey_enabled"])
+            if "nfl_enabled" in cfg:
+                self.nfl_enabled = bool(cfg["nfl_enabled"])
             if "volley_enabled" in cfg:
                 self.volley_enabled = bool(cfg["volley_enabled"])
             if "f1_enabled" in cfg:
@@ -538,6 +548,7 @@ class TennisMonitor:
                             basketball_enabled: bool | None = None,
                             football_enabled: bool | None = None,
                             hockey_enabled: bool | None = None,
+                            nfl_enabled: bool | None = None,
                             volley_enabled: bool | None = None,
                             f1_enabled: bool | None = None,
                             mlb_enabled: bool | None = None,
@@ -585,6 +596,9 @@ class TennisMonitor:
         if hockey_enabled is not None:
             self.hockey_enabled = bool(hockey_enabled)
             update["hockey_enabled"] = self.hockey_enabled
+        if nfl_enabled is not None:
+            self.nfl_enabled = bool(nfl_enabled)
+            update["nfl_enabled"] = self.nfl_enabled
         if volley_enabled is not None:
             self.volley_enabled = bool(volley_enabled)
             update["volley_enabled"] = self.volley_enabled
@@ -812,6 +826,9 @@ class TennisMonitor:
                     continue
                 wl = None
             plan.append((sport, prov, wl))
+        if self.nfl_enabled and self.game_lines_via_propline:
+            # NFL comes only from PropLine (Pinnacle moneyline + main total).
+            plan.append(("nfl", "propline_odds", None))
         if self.f1_enabled:
             plan.append(("f1", "prediction", None))
         if self.mlb_enabled:
@@ -958,6 +975,7 @@ class TennisMonitor:
                 "props_uel_enabled": self.props_uel_enabled,
                 "props_unl_enabled": self.props_unl_enabled,
                 "hockey_enabled": self.hockey_enabled,
+                "nfl_enabled": self.nfl_enabled,
                 "volley_enabled": self.volley_enabled,
                 "outright_enabled": self.outright_enabled,
                 "drop_threshold": self.drop_threshold,

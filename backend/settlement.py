@@ -214,6 +214,8 @@ class Settler:
             return None
         if sport == "hockey":
             return "hockey_nhl" if "nhl" in t else None
+        if sport == "nfl":
+            return "football_nfl"
         if sport == "tennis":
             return "tennis"
         if sport == "volley":

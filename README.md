@@ -161,7 +161,8 @@ Variabili d'ambiente (le stesse di `backend/.env.example`):
   cambiabile dalla dashboard (Sport & mercati → Quote Pinnacle). PropLine usa una **key separata** da
   quella dei player props (impostabile anche da Settings → PropLine key · quote Pinnacle) e subentra solo
   quando la key è presente: senza key resta OddsPapi. Con PropLine: tennis (tutti i tornei), NBA, WNBA,
-  EuroLeague, NHL e i campionati di calcio della whitelist tranne Serie C e Coppa Italia (PropLine non li
+  EuroLeague, NHL, **NFL** (solo con PropLine, pulsante dedicato) e i campionati di calcio della whitelist
+  (inclusi Championship, Coppa di Germania e Süper Lig) tranne Serie C e Coppa Italia (PropLine non li
   ha); il volley va in pausa (PropLine non distingue i campionati). Ogni campionato costa una richiesta
   per scan solo quando ha una partita nella finestra; altrimenti viene riletto ogni
   `PROPLINE_ODDS_SCHEDULE_TTL` secondi (default 10800)

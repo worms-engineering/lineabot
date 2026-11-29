@@ -36,8 +36,13 @@ GAME_KEYS: dict[str, list[tuple[str, str | None]]] = {
         ("soccer_uefa_europa_league", "UEFA Europa League"),
         ("soccer_uefa_conference_league", "UEFA Conference League"),
         ("soccer_uefa_nations_league", "UEFA Nations League"),
+        # added 2026-11-29: Pinnacle + Italian books on PropLine
+        ("soccer_championship", "Championship"), ("soccer_germany_dfb_pokal", "DFB-Pokal"),
+        ("soccer_turkey_super_lig", "Süper Lig"),
     ],
     "hockey": [("hockey_nhl", "NHL")],
+    # PropLine only (no OddsPapi path): Pinnacle moneyline + main total.
+    "nfl": [("football_nfl", "NFL")],
 }
 SUPPORTED_SPORTS = set(GAME_KEYS)
 H2H_MARKET_NAME = "Match Winner"

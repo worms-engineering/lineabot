@@ -32,6 +32,20 @@ check(poc.parse_game_events(FIX["soccer_serie_a"], 0, 1, "football", "Serie A") 
       "games outside the window ignored")
 check("volley" not in poc.SUPPORTED_SPORTS and "football" in poc.SUPPORTED_SPORTS,
       "volleyball not served by PropLine (no competition names)")
+keys = {k for k, _ in poc.GAME_KEYS["football"]}
+check({"soccer_championship", "soccer_germany_dfb_pokal", "soccer_turkey_super_lig"} <= keys,
+      "Championship, DFB-Pokal, Süper Lig read from PropLine")
+nfl_ev = [{"id": "n1", "home_team": "Kansas City Chiefs", "away_team": "Buffalo Bills",
+           "commence_time": "2030-01-01T18:00:00Z", "live": False, "bookmakers": [{"key": "pinnacle", "markets": [
+               {"key": "h2h", "outcomes": [{"name": "Kansas City Chiefs", "price": -150},
+                                           {"name": "Buffalo Bills", "price": 130}]},
+               {"key": "totals", "line_type": "main", "outcomes": [{"name": "Over", "price": -110, "point": 47.5},
+                                                                    {"name": "Under", "price": -110, "point": 47.5}]}]}]}]
+nfl = poc.parse_game_events(nfl_ev, 0, 2**31, "nfl", "NFL")[0]
+check(nfl["tournament"] == "NFL" and {s["label"] for s in nfl["selections"]}
+      == {"Kansas City Chiefs", "Buffalo Bills", "Over 47.5", "Under 47.5"}, "NFL: moneyline + main total")
+import settlement as stl
+check(stl.Settler.sport_key_for({"sport": "nfl"}) == "football_nfl", "NFL settles from football_nfl scores")
 
 
 async def main():
@@ -81,13 +95,16 @@ async def main():
     plan = {s: (p, wl) for s, p, wl in m._scan_plan()}
     check(all(plan[s] == ("propline_odds", None) for s in ("tennis", "basketball", "football", "hockey"))
           and "volley" not in plan, "PropLine source: OddsPapi sports move to PropLine, volley paused")
+    m.nfl_enabled = True
+    check(("nfl", "propline_odds", None) in m._scan_plan(), "NFL scanned via PropLine")
     m.provider = "theoddsapi"
     check(dict((s, p) for s, p, _ in m._scan_plan())["tennis"] == "theoddsapi",
           "a sport set to The Odds API stays on it")
     m.provider = "oddspapi"
     m.game_line_source = "oddspapi"
     plan = {s: p for s, p, _ in m._scan_plan()}
-    check(plan["tennis"] == plan["volley"] == plan["hockey"] == "oddspapi", "OddsPapi source: unchanged")
+    check(plan["tennis"] == plan["volley"] == plan["hockey"] == "oddspapi" and "nfl" not in plan,
+          "OddsPapi source: unchanged, NFL off (PropLine only)")
     s = await server.update_settings(server.SettingsIn(game_line_source="propline",
                                                        propline_odds_api_key="  oddskey1234 "))
     check(s.game_line_source == "propline" and s.propline_odds_key_hint == "…1234"
