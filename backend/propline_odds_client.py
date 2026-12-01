@@ -10,7 +10,7 @@ apply). A league costs one request per scan, and only while one of its games
 is inside the scan window: the odds response doubles as the league's schedule,
 re-read every SCHEDULE_TTL while nothing is in window. Not supported here:
 volleyball (one worldwide list with no competition name, so the Italy-only
-whitelist can't be applied), Serie C, Coppa Italia (no PropLine key).
+whitelist can't be applied), Serie C (no PropLine key).
 """
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ GAME_KEYS: dict[str, list[tuple[str, str | None]]] = {
                    ("basketball_euroleague", "EuroLeague")],
     "football": [
         ("soccer_serie_a", "Serie A"), ("soccer_italy_serie_b", "Serie B"),
+        ("soccer_italy_coppa_italia", "Coppa Italia"),
         ("soccer_epl", "Premier League"), ("soccer_la_liga", "LaLiga"),
         ("soccer_bundesliga", "Bundesliga"), ("soccer_ligue_1", "Ligue 1"),
         ("soccer_eredivisie", "Eredivisie"), ("soccer_primeira_liga", "Liga Portugal"),

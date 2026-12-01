@@ -131,6 +131,7 @@ SOCCER_SPORT_KEYS = [
     ("premier league", "soccer_epl"),
     ("laliga", "soccer_la_liga"),
     ("la liga", "soccer_la_liga"),
+    ("coppa italia", "soccer_italy_coppa_italia"),
     ("serie a", "soccer_serie_a"),
     ("serie b", "soccer_italy_serie_b"),
     ("bundesliga", "soccer_bundesliga"),

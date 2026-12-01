@@ -37,7 +37,7 @@ check(pkey("Serie B") == "soccer_italy_serie_b" and pkey("Serie A") == "soccer_s
       and pkey("Brasileiro Serie A") == "soccer_brasileirao" and pkey("Serie C, Group A") is None,
       "PropLine league keys (Brazil before generic Serie A)")
 check(pkey("Championship") == "soccer_championship" and pkey("DFB-Pokal") == "soccer_germany_dfb_pokal"
-      and pkey("Süper Lig") == "soccer_turkey_super_lig" and pkey("UEFA Champions League") == "soccer_uefa_champions_league",
+      and pkey("Süper Lig") == "soccer_turkey_super_lig" and pkey("Coppa Italia") == "soccer_italy_coppa_italia" and pkey("UEFA Champions League") == "soccer_uefa_champions_league",
       "new leagues mapped for Italian prices and settlement")
 check(tkey("Serie B") == "soccer_italy_serie_b" and "soccer_italy_serie_b" in tc.FOOTBALL_LEAGUE_KEYS,
       "The Odds API: Serie B mapped")

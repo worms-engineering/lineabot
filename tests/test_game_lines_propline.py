@@ -33,8 +33,9 @@ check(poc.parse_game_events(FIX["soccer_serie_a"], 0, 1, "football", "Serie A") 
 check("volley" not in poc.SUPPORTED_SPORTS and "football" in poc.SUPPORTED_SPORTS,
       "volleyball not served by PropLine (no competition names)")
 keys = {k for k, _ in poc.GAME_KEYS["football"]}
-check({"soccer_championship", "soccer_germany_dfb_pokal", "soccer_turkey_super_lig"} <= keys,
-      "Championship, DFB-Pokal, Süper Lig read from PropLine")
+check({"soccer_championship", "soccer_germany_dfb_pokal", "soccer_turkey_super_lig",
+       "soccer_italy_coppa_italia"} <= keys,
+      "Coppa Italia, Championship, DFB-Pokal, Süper Lig read from PropLine")
 nfl_ev = [{"id": "n1", "home_team": "Kansas City Chiefs", "away_team": "Buffalo Bills",
            "commence_time": "2030-01-01T18:00:00Z", "live": False, "bookmakers": [{"key": "pinnacle", "markets": [
                {"key": "h2h", "outcomes": [{"name": "Kansas City Chiefs", "price": -150},
