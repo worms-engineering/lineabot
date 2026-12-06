@@ -45,6 +45,13 @@ nfl_ev = [{"id": "n1", "home_team": "Kansas City Chiefs", "away_team": "Buffalo 
 nfl = poc.parse_game_events(nfl_ev, 0, 2**31, "nfl", "NFL")[0]
 check(nfl["tournament"] == "NFL" and {s["label"] for s in nfl["selections"]}
       == {"Kansas City Chiefs", "Buffalo Bills", "Over 47.5", "Under 47.5"}, "NFL: moneyline + main total")
+efes = [{"id": "e1", "home_team": "Efes", "away_team": "Real Madrid", "commence_time": "2030-01-01T18:00:00Z",
+         "live": False, "bookmakers": [{"key": "pinnacle", "markets": [{"key": "h2h", "outcomes": [
+             {"name": "Anadolu Efes", "side": "home", "price": 150},
+             {"name": "Real Madrid Baloncesto", "side": "away", "price": -170}]}]}]}]
+sel = poc.parse_game_events(efes, 0, 2**31, "basketball", "EuroLeague")[0]["selections"]
+check([(s["outcome"], s["label"]) for s in sel] == [("home", "Efes"), ("away", "Real Madrid")],
+      "h2h matched by side when Pinnacle spells the team differently (Anadolu Efes / Efes)")
 import settlement as stl
 check(stl.Settler.sport_key_for({"sport": "nfl"}) == "football_nfl", "NFL settles from football_nfl scores")
 

@@ -99,9 +99,19 @@ def parse_game_events(events: list, start_epoch: int, end_epoch: int,
         h2h = next((m for m in markets if m.get("key") == "h2h" and not m.get("period")
                     and not m.get("suspended_at")), None)
         if h2h:
-            side = {p1: ("home", p1), p2: ("away", p2), "Draw": ("draw", "Pareggio")}
-            for o in h2h.get("outcomes") or []:
-                hit = side.get(o.get("name"))
+            # Outcome names carry the book's own spelling (Pinnacle: "Anadolu
+            # Efes" for the event-level "Efes"), so match on PropLine's
+            # resolved `side` first, then the exact name, then the documented
+            # order (home, away, Draw) - an exact-name-only match silently
+            # dropped the whole moneyline (seen on EuroLeague).
+            by_side = {"home": ("home", p1), "away": ("away", p2), "draw": ("draw", "Pareggio")}
+            by_name = {p1: by_side["home"], p2: by_side["away"], "Draw": by_side["draw"]}
+            outcomes = h2h.get("outcomes") or []
+            by_pos = [by_side["home"], by_side["away"], by_side["draw"]]
+            for i, o in enumerate(outcomes):
+                hit = (by_side.get(str(o.get("side") or "").lower())
+                       or by_name.get(o.get("name"))
+                       or (by_pos[i] if i < len(by_pos) and len(outcomes) in (2, 3) else None))
                 dec = _outcome_decimal(o)
                 if hit and dec:
                     sels.append({"market_key": "h2h", "market_name": H2H_MARKET_NAME,
