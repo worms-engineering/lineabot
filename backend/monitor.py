@@ -258,8 +258,12 @@ PREDICTION_SPORTS = ("f1", "mlb", "nba_props")
 # Everything the fast (60s) loop scans: the keyless prediction sports plus the
 # NBA book props from PropLine, whose client only spends a request while a game
 # is inside the window (one bulk call covers the whole slate).
+# Game-line sports that also ride the fast loop, but only while PropLine serves
+# them (its client throttles them back when its daily quota runs low); on
+# OddsPapi (250 requests per key in all) they stay on the main scan.
+FAST_IF_PROPLINE = ("basketball",)
 FAST_LOOP_SPORTS = PREDICTION_SPORTS + ("props_nba", "props_seriea", "props_epl",
-                                         "props_ucl", "props_uel", "props_unl")
+                                         "props_ucl", "props_uel", "props_unl") + FAST_IF_PROPLINE
 # The selectable tennis/football odds providers (the other clients are
 # sport-specific and must never be chosen there).
 ODDS_PROVIDERS = ("theoddsapi", "oddspapi")
@@ -880,7 +884,12 @@ class TennisMonitor:
         for sport, prov, whitelist in self._scan_plan():
             if sports is not None and sport not in sports:
                 continue
-            if sport in delegated:
+            # FAST_IF_PROPLINE sports belong to the fast loop only while PropLine
+            # serves them; otherwise the main scan keeps them.
+            on_fast_loop = sport not in FAST_IF_PROPLINE or prov == "propline_odds"
+            if sport in delegated and on_fast_loop:
+                continue
+            if self.fast_loop_sports and sports == self.fast_loop_sports and not on_fast_loop:
                 continue
             client = self.clients[prov]
             # Every sport - prediction markets (F1/MLB) included - uses the same

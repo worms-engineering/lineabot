@@ -51,6 +51,12 @@ TOTALS_MARKET_NAME = "Total"
 # A league with no game in the window is re-read this often (its odds response
 # is also its schedule). Fixtures are listed days ahead, so 3h loses nothing.
 SCHEDULE_TTL = int(os.environ.get("PROPLINE_ODDS_SCHEDULE_TTL", str(3 * 3600)))
+# Basketball is polled every minute (fast loop) while the key has more than
+# FAST_RESERVE requests left today; below that it drops back to every
+# SLOW_INTERVAL seconds so the other sports never lose their odds.
+FAST_SPORTS = {"basketball"}
+FAST_RESERVE = int(os.environ.get("PROPLINE_ODDS_FAST_RESERVE", "300"))
+SLOW_INTERVAL = int(os.environ.get("PROPLINE_ODDS_SLOW_INTERVAL", "180"))
 
 
 def _main_total(markets: list[dict]) -> tuple[float, float, float] | None:
@@ -93,19 +99,9 @@ def parse_game_events(events: list, start_epoch: int, end_epoch: int,
         h2h = next((m for m in markets if m.get("key") == "h2h" and not m.get("period")
                     and not m.get("suspended_at")), None)
         if h2h:
-            # Outcome names carry the book's own spelling (Pinnacle: "Anadolu
-            # Efes" for the event-level "Efes"), so match on PropLine's
-            # resolved `side` first, then the exact name, then the documented
-            # order (home, away, Draw) - an exact-name-only match silently
-            # dropped the whole moneyline (seen on EuroLeague).
-            by_side = {"home": ("home", p1), "away": ("away", p2), "draw": ("draw", "Pareggio")}
-            by_name = {p1: by_side["home"], p2: by_side["away"], "Draw": by_side["draw"]}
-            outcomes = h2h.get("outcomes") or []
-            by_pos = [by_side["home"], by_side["away"], by_side["draw"]]
-            for i, o in enumerate(outcomes):
-                hit = (by_side.get(str(o.get("side") or "").lower())
-                       or by_name.get(o.get("name"))
-                       or (by_pos[i] if i < len(by_pos) and len(outcomes) in (2, 3) else None))
+            side = {p1: ("home", p1), p2: ("away", p2), "Draw": ("draw", "Pareggio")}
+            for o in h2h.get("outcomes") or []:
+                hit = side.get(o.get("name"))
                 dec = _outcome_decimal(o)
                 if hit and dec:
                     sels.append({"market_key": "h2h", "market_name": H2H_MARKET_NAME,
@@ -138,15 +134,22 @@ class PropLineOddsClient(PropLineClient):
         self.api_key = api_key or os.environ.get("PROPLINE_ODDS_API_KEY")
         # sport_key -> (monotonic time, commence epochs) from the last odds call
         self._game_schedule: dict[str, tuple[float, list[int]]] = {}
+        self._last_sport_poll: dict[str, float] = {}
 
     async def get_pinnacle_matches(self, sport: str, start_epoch: int, end_epoch: int,
-                                   tournament_filter=None) -> list[dict]:
+                                   tournament_filter=None) -> list[dict] | None:
         if sport not in GAME_KEYS:
             return []
         if not self.api_key:
             raise RuntimeError("key PropLine mercati non impostata (Settings o PROPLINE_ODDS_API_KEY)")
-        out: list[dict] = []
         now = time.monotonic()
+        if (sport in FAST_SPORTS and self.requests_remaining is not None
+                and self.requests_remaining < FAST_RESERVE):
+            last = self._last_sport_poll.get(sport)
+            if last is not None and now - last < SLOW_INTERVAL:
+                return None  # quota low: back to every 3 min, keep the snapshot
+        self._last_sport_poll[sport] = now
+        out: list[dict] = []
         for key, label in GAME_KEYS[sport]:
             hit = self._game_schedule.get(key)
             if (hit is not None and now - hit[0] < SCHEDULE_TTL
