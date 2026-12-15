@@ -237,6 +237,7 @@ SPORT_META = {
     "football": {"label": "Calcio", "emoji": "⚽"},
     "hockey": {"label": "Hockey", "emoji": "🏒"},
     "nfl": {"label": "NFL", "emoji": "🏈"},
+    "darts": {"label": "Freccette", "emoji": "🎯"},
     "volley": {"label": "Volley", "emoji": "🏐"},
     "f1": {"label": "Formula 1", "emoji": "🏎️"},
     "mlb": {"label": "MLB", "emoji": "⚾"},
@@ -263,7 +264,8 @@ PREDICTION_SPORTS = ("f1", "mlb", "nba_props")
 # OddsPapi (250 requests per key in all) they stay on the main scan.
 FAST_IF_PROPLINE = ("basketball",)
 FAST_LOOP_SPORTS = PREDICTION_SPORTS + ("props_nba", "props_seriea", "props_epl",
-                                         "props_ucl", "props_uel", "props_unl") + FAST_IF_PROPLINE
+                                         "props_ucl", "props_uel", "props_unl",
+                                         "darts") + FAST_IF_PROPLINE
 # The selectable tennis/football odds providers (the other clients are
 # sport-specific and must never be chosen there).
 ODDS_PROVIDERS = ("theoddsapi", "oddspapi")
@@ -378,6 +380,7 @@ class TennisMonitor:
         self.football_enabled = True
         self.hockey_enabled = True
         self.nfl_enabled = True
+        self.darts_enabled = True
         self.volley_enabled = True
         self.f1_enabled = True
         self.mlb_enabled = True
@@ -468,6 +471,8 @@ class TennisMonitor:
                 self.hockey_enabled = bool(cfg["hockey_enabled"])
             if "nfl_enabled" in cfg:
                 self.nfl_enabled = bool(cfg["nfl_enabled"])
+            if "darts_enabled" in cfg:
+                self.darts_enabled = bool(cfg["darts_enabled"])
             if "volley_enabled" in cfg:
                 self.volley_enabled = bool(cfg["volley_enabled"])
             if "f1_enabled" in cfg:
@@ -553,6 +558,7 @@ class TennisMonitor:
                             football_enabled: bool | None = None,
                             hockey_enabled: bool | None = None,
                             nfl_enabled: bool | None = None,
+                            darts_enabled: bool | None = None,
                             volley_enabled: bool | None = None,
                             f1_enabled: bool | None = None,
                             mlb_enabled: bool | None = None,
@@ -603,6 +609,9 @@ class TennisMonitor:
         if nfl_enabled is not None:
             self.nfl_enabled = bool(nfl_enabled)
             update["nfl_enabled"] = self.nfl_enabled
+        if darts_enabled is not None:
+            self.darts_enabled = bool(darts_enabled)
+            update["darts_enabled"] = self.darts_enabled
         if volley_enabled is not None:
             self.volley_enabled = bool(volley_enabled)
             update["volley_enabled"] = self.volley_enabled
@@ -830,6 +839,9 @@ class TennisMonitor:
                     continue
                 wl = None
             plan.append((sport, prov, wl))
+        if self.darts_enabled:
+            # Darts: sportsbooks via PropLine (no Pinnacle), multi-book rule.
+            plan.append(("darts", "propline", None))
         if self.nfl_enabled and self.game_lines_via_propline:
             # NFL comes only from PropLine (Pinnacle moneyline + main total).
             plan.append(("nfl", "propline_odds", None))
@@ -985,6 +997,7 @@ class TennisMonitor:
                 "props_unl_enabled": self.props_unl_enabled,
                 "hockey_enabled": self.hockey_enabled,
                 "nfl_enabled": self.nfl_enabled,
+                "darts_enabled": self.darts_enabled,
                 "volley_enabled": self.volley_enabled,
                 "outright_enabled": self.outright_enabled,
                 "drop_threshold": self.drop_threshold,
@@ -1672,7 +1685,8 @@ class TennisMonitor:
             # Sportsbook props via PropLine: triggered by the leader books; the
             # move shown is theirs (median of the leaders that moved).
             n_lead = sel.get("steam_leaders") or len(sel.get("steam") or [])
-            header = f"📈 STEAM PROPS ({n_lead} leader) — " + esc(sport_tag)
+            kind = "PROPS" if match.get("sport") in PROP_SPORT_KEYS else "BOOK"
+            header = f"📈 STEAM {kind} ({n_lead} leader) — " + esc(sport_tag)
             move_line = (f"Leader {prev_price:.2f} → <b>{curr:.2f}</b> "
                          f"(<b>-{drop_last * 100:.1f}%</b>)")
         else:

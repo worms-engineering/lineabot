@@ -26,7 +26,7 @@ const SOURCE_PILL = {
   propline_odds: { label: "Pinnacle", color: "#007AFF", title: "Fonte quote: Pinnacle via PropLine" },
   default: { label: "Pinnacle", color: "#007AFF", title: "Fonte quote: Pinnacle (sharp book)" },
 };
-const SPORT_EMOJI = { tennis: "🎾", basketball: "🏀", football: "⚽", hockey: "🏒", nfl: "🏈", volley: "🏐", f1: "🏎️", mlb: "⚾", nba_props: "🏀", props_nba: "🏀", props_seriea: "⚽", props_epl: "⚽", props_ucl: "⚽", props_uel: "⚽", props_unl: "⚽", outright: "🏆" };
+const SPORT_EMOJI = { tennis: "🎾", basketball: "🏀", football: "⚽", hockey: "🏒", nfl: "🏈", darts: "🎯", volley: "🏐", f1: "🏎️", mlb: "⚾", nba_props: "🏀", props_nba: "🏀", props_seriea: "⚽", props_epl: "⚽", props_ucl: "⚽", props_uel: "⚽", props_unl: "⚽", outright: "🏆" };
 
 // A match is "underway/over" for the alert log if its start time has passed,
 // or if it's an old pre-fix alert (no start_epoch) older than a few hours -
@@ -393,6 +393,8 @@ export default function Dashboard() {
     ["mlb", !!status?.mlb_enabled, "⚾", "MLB", "Traccia MLB su Polymarket (mercati predittivi, gratis)"],
     ["nfl", !!status?.nfl_enabled, "🏈", "NFL",
       "NFL: quote Pinnacle (moneyline e over/under) via PropLine. Funziona solo con la fonte Quote Pinnacle = PropLine."],
+    ["darts", !!status?.darts_enabled, "🎯", "Freccette",
+      "Freccette (vincente incontro) dai book USA via PropLine: niente Pinnacle, alert con la regola multi-book (DraftKings da solo o due book insieme). Usa la key dei player props, controllo ogni 5 minuti."],
     ["nba_props", !!status?.nba_props_enabled, "🏀 PROPS PM", "NBA player props (Polymarket)",
       "Traccia i player props NBA su Polymarket (solo book liquidi, gratis)"],
     ["props_nba", !!status?.props_nba_enabled, "🏀 PROPS FD", "NBA player props (book)",
@@ -603,6 +605,8 @@ export default function Dashboard() {
                 title="Traccia l'hockey su ghiaccio" />
               <SportToggle testId="nfl-toggle" emoji="🏈" label="NFL" sub={viaPropline ? "Pinnacle" : "solo con PropLine"} on={pm.nfl.on} onClick={() => togglePmSport("nfl", pm.nfl.on, pm.nfl.name)} tone="#64D2FF"
                 title={pm.nfl.tip} />
+              <SportToggle testId="darts-toggle" emoji="🎯" label="Freccette" sub="book USA · multi-book" on={pm.darts.on} onClick={() => togglePmSport("darts", pm.darts.on, pm.darts.name)} tone="#BF5AF2"
+                title={pm.darts.tip} />
               <SportToggle testId="volley-toggle" emoji="🏐" label="Volley" sub={viaPropline ? "in pausa con PropLine" : "SuperLega · CEV"} on={volley} onClick={toggleVolley} tone="#FFD60A"
                 title={viaPropline
                   ? "Con le quote da PropLine il volley è in pausa: PropLine non distingue i campionati (SuperLega, CEV) e porterebbe partite di tutto il mondo"

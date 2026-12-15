@@ -140,6 +140,7 @@ class SettingsIn(BaseModel):
     football_enabled: bool | None = None
     hockey_enabled: bool | None = None
     nfl_enabled: bool | None = None
+    darts_enabled: bool | None = None
     volley_enabled: bool | None = None
     f1_enabled: bool | None = None
     mlb_enabled: bool | None = None
@@ -174,6 +175,7 @@ class SettingsOut(BaseModel):
     football_enabled: bool
     hockey_enabled: bool
     nfl_enabled: bool
+    darts_enabled: bool
     volley_enabled: bool
     f1_enabled: bool
     mlb_enabled: bool
@@ -221,6 +223,7 @@ class StatusOut(BaseModel):
     football_enabled: bool
     hockey_enabled: bool
     nfl_enabled: bool
+    darts_enabled: bool
     volley_enabled: bool
     f1_enabled: bool
     mlb_enabled: bool
@@ -321,6 +324,7 @@ async def get_status():
         football_enabled=monitor.football_enabled,
         hockey_enabled=monitor.hockey_enabled,
         nfl_enabled=monitor.nfl_enabled,
+        darts_enabled=monitor.darts_enabled,
         volley_enabled=monitor.volley_enabled,
         f1_enabled=monitor.f1_enabled,
         mlb_enabled=monitor.mlb_enabled,
@@ -454,6 +458,7 @@ def _settings_out() -> SettingsOut:
         football_enabled=monitor.football_enabled,
         hockey_enabled=monitor.hockey_enabled,
         nfl_enabled=monitor.nfl_enabled,
+        darts_enabled=monitor.darts_enabled,
         volley_enabled=monitor.volley_enabled,
         f1_enabled=monitor.f1_enabled,
         mlb_enabled=monitor.mlb_enabled,
@@ -534,6 +539,7 @@ async def update_settings(body: SettingsIn):
         football_enabled=body.football_enabled,
         hockey_enabled=body.hockey_enabled,
         nfl_enabled=body.nfl_enabled,
+        darts_enabled=body.darts_enabled,
         volley_enabled=body.volley_enabled,
         f1_enabled=body.f1_enabled,
         mlb_enabled=body.mlb_enabled,

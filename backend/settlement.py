@@ -216,6 +216,8 @@ class Settler:
             return "hockey_nhl" if "nhl" in t else None
         if sport == "nfl":
             return "football_nfl"
+        if sport == "darts":
+            return "darts"
         if sport == "tennis":
             return "tennis"
         if sport == "volley":
@@ -427,7 +429,7 @@ class Settler:
             return await self._grade_f1(alert)
         if sport == "outright":
             return await self._grade_outright(alert)
-        if provider == "propline" or sport == "nba_props":
+        if (provider == "propline" and sport != "darts") or sport == "nba_props":
             return await self._grade_prop_line(alert, alert.get("market_name") or "",
                                                alert.get("label") or "")
         return await self._grade_game(alert)

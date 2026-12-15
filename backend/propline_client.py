@@ -35,7 +35,7 @@ BASE_URL = "https://api.prop-line.com/v1"
 SPORT_KEYS = {"props_nba": "basketball_nba", "props_seriea": "soccer_serie_a",
               "props_epl": "soccer_epl", "props_ucl": "soccer_uefa_champions_league",
               "props_uel": "soccer_uefa_europa_league",
-              "props_unl": "soccer_uefa_nations_league"}
+              "props_unl": "soccer_uefa_nations_league", "darts": "darts"}
 # stat market key -> Italian label for the alert.
 PROP_MARKETS = {
     "player_points": "Punti",
@@ -60,7 +60,7 @@ BOOK_LABELS = {
     "fanduel": "FanDuel", "draftkings": "DraftKings", "betmgm": "BetMGM",
     "bovada": "Bovada", "fanatics": "Fanatics", "betrivers": "BetRivers",
     "pinnacle": "Pinnacle", "unibet": "Unibet", "hardrock": "Hard Rock",
-    "thescorebet": "theScore", "novig": "Novig",
+    "thescorebet": "theScore", "novig": "Novig", "sazka": "Sazka",
 }
 # Only track sides priced inside this decimal band: main prop lines sit around
 # 1.70-2.30, and far-off prices are thin ladders where one tick is a big "move".
@@ -111,6 +111,15 @@ PROP_SPORTS["props_uel"] = {**PROP_SPORTS["props_seriea"], "label": "Europa Leag
 # FanDuel / theScore / Bovada on the bigger ones; the smallest nations get
 # BetRivers + Hard Rock only, which the steam rule can't use.
 PROP_SPORTS["props_unl"] = {**PROP_SPORTS["props_seriea"], "label": "Nations League"}
+# Darts (added 2026-12-15 at the user's request): match winner only. PropLine
+# has no Pinnacle and no Italian book on darts - only DraftKings, Bovada and
+# Sazka - so it runs on the multi-book steam rule like the props (DraftKings
+# can lead alone, Bovada needs a partner). Polled every 5 minutes on the props
+# key: during a PDC event a match is almost always inside the window.
+PROP_SPORTS["darts"] = {"label": "Freccette", "kind": "h2h", "markets": ["h2h"],
+                        "books": ["draftkings", "bovada", "sazka", "pinnacle"],
+                        "band": (1.15, 6.0),
+                        "min_interval": int(os.environ.get("PROPLINE_DARTS_INTERVAL", "300"))}
 # Daily-quota guard: below this many requests left, the football props (one
 # request per league per poll) pause until the 00:00 UTC reset, so the NBA
 # props and the alert-time Italian-price lookups keep working all day.
@@ -322,6 +331,53 @@ def _book_props(bookmaker: dict, markets: dict, rungs: bool,
             dec = _outcome_decimal(o)
             if dec:
                 out[(key, pkey, pt, side)] = (dec, display)
+    return out
+
+
+def parse_h2h_events(events: list, start_epoch: int, end_epoch: int, sport: str) -> list[dict]:
+    """Match-winner books for a head-to-head sport (darts): one selection per
+    player carrying every book's price, for the multi-book steam rule. Only
+    sides quoted by 2+ books are kept."""
+    conf = PROP_SPORTS[sport]
+    band = conf["band"]
+    out: list[dict] = []
+    for ev in events or []:
+        if ev.get("live"):
+            continue
+        st = _iso_epoch(ev.get("commence_time"))
+        if st is None or not (start_epoch < st <= end_epoch):
+            continue
+        p1, p2 = ev.get("home_team") or "1", ev.get("away_team") or "2"
+        prices: dict[str, dict[str, float]] = {"home": {}, "away": {}}
+        for b in ev.get("bookmakers") or []:
+            m = next((m for m in b.get("markets") or [] if m.get("key") == "h2h" and not m.get("period")), None)
+            if not m:
+                continue
+            outs = m.get("outcomes") or []
+            for i, o in enumerate(outs):
+                side = str(o.get("side") or "").lower()
+                if side not in prices:
+                    side = ("home" if o.get("name") == p1 else "away" if o.get("name") == p2
+                            else ("home", "away")[i] if len(outs) == 2 else "")
+                dec = _outcome_decimal(o)
+                if side in prices and dec:
+                    prices[side][b.get("key")] = dec
+        sels = []
+        for side, name in (("home", p1), ("away", p2)):
+            bp = prices[side]
+            if len(bp) < 2:
+                continue
+            price = statistics.median(list(bp.values()))
+            if not (band[0] <= price <= band[1]):
+                continue
+            sels.append({"market_key": "h2h", "market_name": "Testa a testa", "outcome": side,
+                         "point": None, "label": name, "price": round(price, 3),
+                         "others": [{"book": _book_label(k), "price": p} for k, p in bp.items()],
+                         "book_prices": bp, "player": name})
+        if sels:
+            out.append({"match_id": f"pl-{ev.get('id')}", "tournament": conf["label"],
+                        "player1": p1, "player2": p2, "start_epoch": st,
+                        "source_book": "multi-book", "selections": sels})
     return out
 
 
@@ -606,4 +662,6 @@ class PropLineClient:
         data = await self._get(f"/sports/{sport_key}/odds", {
             "markets": ",".join(conf["markets"]), "bookmakers": ",".join(conf["books"])})
         events = data if isinstance(data, list) else (data or {}).get("data") or []
+        if conf.get("kind") == "h2h":
+            return parse_h2h_events(events, start_epoch, end_epoch, sport)
         return parse_props_events(events, start_epoch, end_epoch, sport=sport)
