@@ -38,7 +38,7 @@ WINDOW_SECONDS = 60 * 60
 # Football (game lines and player props) is tracked from 90 minutes out: its
 # prices move when the official line-ups come out, often before the last hour.
 FOOTBALL_WINDOW_SECONDS = int(os.environ.get("FOOTBALL_WINDOW_MINUTES", "90")) * 60
-FOOTBALL_SPORTS = {"football", "props_seriea", "props_epl", "props_ucl", "props_uel", "props_unl"}
+FOOTBALL_SPORTS = {"football", "props_seriea", "props_epl", "props_ucl", "props_uel", "props_uecl", "props_unl"}
 # Ignore matches about to start: leaves time to act and avoids tracking/alerting
 # a match that will have kicked off by the time you see it. 90s proved too tight
 # (a rate-limited scan + Telegram delivery can outlast it, and providers lag/shift
@@ -113,7 +113,7 @@ PROPS_FIRST_MOVER_MIN_OTHERS = int(os.environ.get("PROPS_FIRST_MOVER_MIN_OTHERS"
 # Under move isn't actionable. Unders are still tracked - they show up as the
 # sibling price ("Altre quote") in the Over's alert.
 PROP_SPORT_KEYS = {"nba_props", "props_nba", "props_seriea", "props_epl", "props_ucl", "props_uel",
-                   "props_unl"}
+                   "props_uecl", "props_unl"}
 # Anti-spam for sportsbook props (measured on the live alerts: 33 -> 12):
 # - a line that already alerted re-alerts only when the consensus makes a NEW
 #   low at least one props threshold below the price of its last alert (books
@@ -247,6 +247,7 @@ SPORT_META = {
     "props_epl": {"label": "Premier League Props", "emoji": "⚽"},
     "props_ucl": {"label": "Champions League Props", "emoji": "⚽"},
     "props_uel": {"label": "Europa League Props", "emoji": "⚽"},
+    "props_uecl": {"label": "Conference League Props", "emoji": "⚽"},
     "props_unl": {"label": "Nations League Props", "emoji": "⚽"},
     "outright": {"label": "Outright", "emoji": "🏆"},
 }
@@ -264,7 +265,7 @@ PREDICTION_SPORTS = ("f1", "mlb", "nba_props")
 # OddsPapi (250 requests per key in all) they stay on the main scan.
 FAST_IF_PROPLINE = ("basketball",)
 FAST_LOOP_SPORTS = PREDICTION_SPORTS + ("props_nba", "props_seriea", "props_epl",
-                                         "props_ucl", "props_uel", "props_unl",
+                                         "props_ucl", "props_uel", "props_uecl", "props_unl",
                                          "darts") + FAST_IF_PROPLINE
 # The selectable tennis/football odds providers (the other clients are
 # sport-specific and must never be chosen there).
@@ -390,6 +391,7 @@ class TennisMonitor:
         self.props_epl_enabled = True
         self.props_ucl_enabled = True
         self.props_uel_enabled = True
+        self.props_uecl_enabled = True
         self.props_unl_enabled = True
         self.outright_enabled = True
         self._last_outright_scan: datetime | None = None
@@ -491,6 +493,8 @@ class TennisMonitor:
                 self.props_ucl_enabled = bool(cfg["props_ucl_enabled"])
             if "props_uel_enabled" in cfg:
                 self.props_uel_enabled = bool(cfg["props_uel_enabled"])
+            if "props_uecl_enabled" in cfg:
+                self.props_uecl_enabled = bool(cfg["props_uecl_enabled"])
             if "props_unl_enabled" in cfg:
                 self.props_unl_enabled = bool(cfg["props_unl_enabled"])
             if "outright_enabled" in cfg:
@@ -568,6 +572,7 @@ class TennisMonitor:
                             props_epl_enabled: bool | None = None,
                             props_ucl_enabled: bool | None = None,
                             props_uel_enabled: bool | None = None,
+                            props_uecl_enabled: bool | None = None,
                             props_unl_enabled: bool | None = None,
                             outright_enabled: bool | None = None,
                             whale_enabled: bool | None = None,
@@ -639,6 +644,9 @@ class TennisMonitor:
         if props_uel_enabled is not None:
             self.props_uel_enabled = bool(props_uel_enabled)
             update["props_uel_enabled"] = self.props_uel_enabled
+        if props_uecl_enabled is not None:
+            self.props_uecl_enabled = bool(props_uecl_enabled)
+            update["props_uecl_enabled"] = self.props_uecl_enabled
         if props_unl_enabled is not None:
             self.props_unl_enabled = bool(props_unl_enabled)
             update["props_unl_enabled"] = self.props_unl_enabled
@@ -866,6 +874,8 @@ class TennisMonitor:
             plan.append(("props_ucl", "propline", None))
         if self.props_uel_enabled:
             plan.append(("props_uel", "propline", None))
+        if self.props_uecl_enabled:
+            plan.append(("props_uecl", "propline", None))
         if self.props_unl_enabled:
             plan.append(("props_unl", "propline", None))
         return plan
@@ -994,6 +1004,7 @@ class TennisMonitor:
                 "props_epl_enabled": self.props_epl_enabled,
                 "props_ucl_enabled": self.props_ucl_enabled,
                 "props_uel_enabled": self.props_uel_enabled,
+                "props_uecl_enabled": self.props_uecl_enabled,
                 "props_unl_enabled": self.props_unl_enabled,
                 "hockey_enabled": self.hockey_enabled,
                 "nfl_enabled": self.nfl_enabled,

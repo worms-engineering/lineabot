@@ -38,7 +38,7 @@ async def scanned(source):
     m.fast_loop_sports = mon.FAST_LOOP_SPORTS
     m.clients = {k: spy for k in ("oddspapi", "theoddsapi", "prediction", "propline", "propline_odds")}
     for f in ("outright", "whale", "f1", "mlb", "nba_props", "tennis", "football", "hockey", "volley", "nfl", "darts",
-              "props_nba", "props_seriea", "props_epl", "props_ucl", "props_uel", "props_unl"):
+              "props_nba", "props_seriea", "props_epl", "props_ucl", "props_uel", "props_uecl", "props_unl"):
         setattr(m, f + "_enabled", False)
     m.basketball_enabled = True
     await m.scan_once(update_state=False)                      # main scan

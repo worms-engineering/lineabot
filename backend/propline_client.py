@@ -35,6 +35,7 @@ BASE_URL = "https://api.prop-line.com/v1"
 SPORT_KEYS = {"props_nba": "basketball_nba", "props_seriea": "soccer_serie_a",
               "props_epl": "soccer_epl", "props_ucl": "soccer_uefa_champions_league",
               "props_uel": "soccer_uefa_europa_league",
+              "props_uecl": "soccer_uefa_conference_league",
               "props_unl": "soccer_uefa_nations_league", "darts": "darts"}
 # stat market key -> Italian label for the alert.
 PROP_MARKETS = {
@@ -103,10 +104,12 @@ PROP_SPORTS = {
 PROP_SPORTS["props_epl"] = {**PROP_SPORTS["props_seriea"], "label": "Premier League"}
 # UEFA cups (added 2026-11-04): the Champions League has every US book on every
 # game; the Europa League only on the big-club games (the rest is BetRivers
-# alone, which the steam rule can't use). The Conference League is left out:
-# FanDuel + BetRivers on 3 games of 18.
+# alone, which the steam rule can't use). The Conference League was added on
+# 2026-12-17 anyway: FanDuel (+ theScore) only on ~4 games of 18, the rest
+# BetRivers alone.
 PROP_SPORTS["props_ucl"] = {**PROP_SPORTS["props_seriea"], "label": "Champions League"}
 PROP_SPORTS["props_uel"] = {**PROP_SPORTS["props_seriea"], "label": "Europa League"}
+PROP_SPORTS["props_uecl"] = {**PROP_SPORTS["props_seriea"], "label": "Conference League"}
 # UEFA Nations League (added 2026-11-12): DraftKings on nearly every game,
 # FanDuel / theScore / Bovada on the bigger ones; the smallest nations get
 # BetRivers + Hard Rock only, which the steam rule can't use.

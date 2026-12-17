@@ -149,7 +149,7 @@ async def main():
     m3.clients.update({"oddspapi": Prov(), "theoddsapi": Prov(), "prediction": Prov(), "propline": Prov(),
                        "propline_odds": plo})
     for f in ("tennis", "basketball", "hockey", "volley", "f1", "mlb", "nba_props", "outright", "whale",
-              "props_nba", "props_seriea", "props_epl", "props_ucl", "props_uel", "props_unl"):
+              "props_nba", "props_seriea", "props_epl", "props_ucl", "props_uel", "props_uecl", "props_unl"):
         setattr(m3, f + "_enabled", False)
     m3.football_enabled = True
     for _ in range(3):

@@ -32,7 +32,7 @@ async def main():
     m.game_line_source = "oddspapi"
     m.clients = {k: spy for k in ("oddspapi", "theoddsapi", "prediction", "propline", "propline_odds")}
     for f in ("outright", "whale", "f1", "mlb", "nba_props", "basketball", "hockey", "volley",
-              "props_nba", "props_epl", "props_ucl", "props_uel", "props_unl"):
+              "props_nba", "props_epl", "props_ucl", "props_uel", "props_uecl", "props_unl"):
         setattr(m, f + "_enabled", False)
     m.tennis_enabled = m.football_enabled = m.props_seriea_enabled = True
     now = int(time.time())

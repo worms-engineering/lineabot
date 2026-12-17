@@ -49,12 +49,12 @@ check(not any("double" in s["market_key"] for m in plc.parse_props_events(one, 0
               for s in m["selections"]), "a double-double quoted by ONE book only is skipped")
 
 # ---- wiring ----
-PROPS = ("props_nba", "props_seriea", "props_epl", "props_ucl", "props_uel", "props_unl")
+PROPS = ("props_nba", "props_seriea", "props_epl", "props_ucl", "props_uel", "props_uecl", "props_unl")
 check(all(s in mon.FAST_LOOP_SPORTS and s in mon.PROP_SPORT_KEYS and s in mon.SPORT_META for s in PROPS),
       "every props sport: fast loop, Over-only gate, label")
 check(all(st.Settler.sport_key_for({"sport": s}) == plc.SPORT_KEYS[s] for s in PROPS),
       "every props sport resolves for settlement")
-check("props_uecl" not in plc.SPORT_KEYS, "Conference League deliberately absent")
+check(plc.SPORT_KEYS["props_uecl"] == "soccer_uefa_conference_league", "Conference League on its PropLine key")
 
 
 async def main():
@@ -62,12 +62,14 @@ async def main():
     m = mon.TennisMonitor(db)
     server.monitor, server.db = m, db
     check(all(s in [x for x, _, _ in m._scan_plan()] for s in PROPS), "all props sports on by default")
-    s = await server.update_settings(server.SettingsIn(props_unl_enabled=False, props_uel_enabled=False))
+    s = await server.update_settings(server.SettingsIn(props_unl_enabled=False, props_uel_enabled=False, props_uecl_enabled=False))
     check(s.props_unl_enabled is False and s.props_uel_enabled is False and s.props_ucl_enabled is True
-          and "props_unl" not in [x for x, _, _ in m._scan_plan()], "toggles off via settings")
+          and s.props_uecl_enabled is False
+          and "props_unl" not in [x for x, _, _ in m._scan_plan()]
+          and "props_uecl" not in [x for x, _, _ in m._scan_plan()], "toggles off via settings")
     m2 = mon.TennisMonitor(db)
     await m2.load_settings()
-    check(m2.props_unl_enabled is False and m2.props_ucl_enabled is True, "toggles persist across restart")
+    check(m2.props_unl_enabled is False and m2.props_uecl_enabled is False and m2.props_ucl_enabled is True, "toggles persist across restart")
     status = await server.get_status()
     check(status.props_unl_enabled is False and status.props_epl_enabled is True, "status exposes the toggles")
 
