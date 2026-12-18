@@ -176,6 +176,13 @@ Variabili d'ambiente (le stesse di `backend/.env.example`):
   Rep. Ceca, Croazia, Serbia, Romania, Ucraina, Israele, Cipro, Bulgaria e Slovacchia, lette **sempre da
   OddsPapi** (PropLine non le ha), anche quando le altre quote arrivano da PropLine. Riconosciute per
   tournamentId OddsPapi o nome esatto, sempre dentro il paese. Esiti non calcolati (n/d, come la Serie C)
+- `ODDSPAPI_FLOW_KEY` / `MONEYFLOW_*` — **flussi di denaro Betfair** (pulsante "💰 Betfair"): soldi abbinati
+  sull'1X2 del Betfair Exchange internazionale (via OddsPapi, bookmaker `betfair-ex`) per Romania, Serbia e
+  Croazia, fotografati a `MONEYFLOW_CHECKPOINTS` minuti dall'inizio (default `90,45,15`; partite con lo
+  stesso orario condividono la chiamata). Alert Telegram quando dall'ultima foto sono entrati almeno
+  `MONEYFLOW_MIN_MONEY` (300) e un esito ne ha preso almeno `MONEYFLOW_TOP_SHARE` (60%) e almeno
+  `MONEYFLOW_RATIO` (1.5×) la sua probabilità implicita. Key OddsPapi **separata** (anche da Settings), con
+  tetto `MONEYFLOW_MONTHLY_BUDGET` richieste al mese (default 230, il piano gratuito ne ha 250)
 - `PROPLINE_DARTS_INTERVAL` — **freccette** (vincente incontro) dai book USA via PropLine, con la key dei
   player props: PropLine non ha Pinnacle né book italiani sulle freccette, quindi vale la regola multi-book
   (DraftKings da solo o due book insieme). Controllo ogni N secondi (default 300). Esiti n/d: PropLine non

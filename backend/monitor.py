@@ -28,6 +28,7 @@ from propline_client import PropLineClient
 from propline_odds_client import (EXTRA_FOOTBALL, PropLineOddsClient,
                                   SUPPORTED_SPORTS as PROPLINE_GAME_SPORTS)
 from propline_client import _book_label as pl_book_label
+from money_flow import MoneyFlow
 from telegram_client import TelegramClient
 from key_rotation import generate_oddspapi_key, KeyRotationError
 import prediction_markets as pmk
@@ -232,7 +233,7 @@ FOOTBALL_WHITELIST_ODDSPAPI = [
 # Eastern-European top flights (added 2026-12-18), read from OddsPapi ONLY,
 # also while PropLine serves the other game lines (PropLine has none of
 # them). Each league: its OddsPapi tournamentId (= Sportradar unique id;
-# Ekstraklasa 202 and Romania 152 confirmed on oddspapi.io) plus exact-name
+# all ids verified on /v4/tournaments?sportId=10, 2026-12-18) plus exact-name
 # fallbacks, all scoped to the country. No settlement: PropLine has no
 # scores for them (results stay "n/d", like Serie C).
 FOOTBALL_EAST_ODDSPAPI = [
@@ -244,7 +245,7 @@ FOOTBALL_EAST_ODDSPAPI = [
     ("romania", 152), ("romania", "superliga"), ("romania", "liga i"), ("romania", "liga 1"),
     ("ukraine", 218), ("ukraine", "premier league"), ("ukraine", "premier liga"),
     ("israel", 266), ("israel", "premier league"), ("israel", "ligat ha'al"),
-    ("cyprus", "1. division"), ("cyprus", "1st division"), ("cyprus", "first division"),
+    ("cyprus", 171), ("cyprus", "1. division"), ("cyprus", "1st division"), ("cyprus", "first division"),
     ("cyprus", "cyprus league"), ("cyprus", "cyta championship"),
     ("bulgaria", 247), ("bulgaria", "parva liga"), ("bulgaria", "first league"),
     ("bulgaria", "efbet liga"),
@@ -396,6 +397,8 @@ class TennisMonitor:
         self.football_extra_leagues: list[str] = []
         # Eastern-European top flights, always from OddsPapi (FOOTBALL_EAST_ODDSPAPI)
         self.football_east_enabled = True
+        # Betfair money flow (Romania/Serbia/Croatia) via OddsPapi, own key
+        self.money_flow = MoneyFlow(db, self.telegram)
         self.drop_threshold = drop_threshold
         # Football has many more markets/books moving at once than tennis or
         # basketball, which was flooding alerts at the same 5% default -
@@ -478,6 +481,7 @@ class TennisMonitor:
     async def close(self):
         for c in self.clients.values():
             await c.close()
+        await self.money_flow.close()
         await self.telegram.close()
 
     async def load_settings(self):
@@ -537,6 +541,10 @@ class TennisMonitor:
                 self.football_provider = cfg["football_provider"]
             if cfg.get("game_line_source") in GAME_LINE_SOURCES:
                 self.game_line_source = cfg["game_line_source"]
+            if "moneyflow_enabled" in cfg:
+                self.money_flow.enabled = bool(cfg["moneyflow_enabled"])
+            if cfg.get("moneyflow_api_key"):
+                self.money_flow.api_key = cfg["moneyflow_api_key"]
             if "football_east_enabled" in cfg:
                 self.football_east_enabled = bool(cfg["football_east_enabled"])
             if isinstance(cfg.get("football_extra_leagues"), list):
@@ -615,6 +623,8 @@ class TennisMonitor:
                             game_line_source: str | None = None,
                             football_extra_leagues: list[str] | None = None,
                             football_east_enabled: bool | None = None,
+                            moneyflow_enabled: bool | None = None,
+                            moneyflow_api_key: str | None = None,
                             telegram_token: str | None = None,
                             telegram_chat_id: str | None = None,
                             oddspapi_api_key: str | None = None,
@@ -718,6 +728,12 @@ class TennisMonitor:
         if football_east_enabled is not None:
             self.football_east_enabled = bool(football_east_enabled)
             update["football_east_enabled"] = self.football_east_enabled
+        if moneyflow_enabled is not None:
+            self.money_flow.enabled = bool(moneyflow_enabled)
+            update["moneyflow_enabled"] = self.money_flow.enabled
+        if moneyflow_api_key is not None:
+            self.money_flow.api_key = moneyflow_api_key
+            update["moneyflow_api_key"] = moneyflow_api_key
         if telegram_token is not None:
             self.telegram.token = telegram_token
             update["telegram_token"] = telegram_token
@@ -1820,6 +1836,20 @@ class TennisMonitor:
                 f"{esc(str(o['book']))} <b>{o['price']:.2f}</b>" for o in others))
         lines.append(f"da apertura: -{drop_from_open * 100:.1f}%{extra}")
         return "\n".join(lines)
+
+    async def scan_money_flow(self) -> int:
+        """Betfair money-flow photos (money_flow.py). Team names come from the
+        OddsPapi football fixtures the Eastern-European scan already caches."""
+        names = {}
+        cached = getattr(self.clients.get("oddspapi"), "_fixtures_cache", {}).get(10)
+        for fx in (cached[1] if cached else []):
+            if fx.get("fixtureId"):
+                names[fx["fixtureId"]] = (fx.get("participant1Name"), fx.get("participant2Name"))
+        try:
+            return await self.money_flow.tick(names)
+        except Exception as e:
+            logger.warning("money flow scan failed: %s", e)
+            return 0
 
     async def scan_whales(self, dry_run_notify: bool = False) -> dict:
         """Poll Polymarket's whale trade feed and alert on large single orders

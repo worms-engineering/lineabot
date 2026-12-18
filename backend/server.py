@@ -100,6 +100,15 @@ async def lifespan(app: FastAPI):
             coalesce=True,
         )
         logger.info("Whale monitor scheduled - every %d seconds", WHALE_REFRESH_SECONDS)
+    # Betfair money flow: cheap minute tick, calls OddsPapi only at checkpoints.
+    scheduler.add_job(
+        monitor.scan_money_flow,
+        trigger=IntervalTrigger(seconds=60),
+        id="money-flow",
+        next_run_time=datetime.now(timezone.utc) + timedelta(seconds=30),
+        max_instances=1,
+        coalesce=True,
+    )
     if SETTLE_MINUTES > 0:
         scheduler.add_job(
             _settle_alerts,
@@ -161,6 +170,8 @@ class SettingsIn(BaseModel):
     game_line_source: str | None = None
     football_extra_leagues: list[str] | None = None
     football_east_enabled: bool | None = None
+    moneyflow_enabled: bool | None = None
+    moneyflow_api_key: str | None = None
     telegram_token: str | None = None
     telegram_chat_id: str | None = None
     oddspapi_api_key: str | None = None
@@ -199,6 +210,8 @@ class SettingsOut(BaseModel):
     game_line_source: str
     football_extra_leagues: list[str]
     football_east_enabled: bool
+    moneyflow_enabled: bool
+    moneyflow_status: str | None = None
     providers: list[str]
     telegram_configured: bool
     refresh_minutes: int
@@ -212,6 +225,7 @@ class SettingsOut(BaseModel):
     propline_status: str | None = None
     # Same for the separate PropLine key used for the Pinnacle game lines.
     propline_odds_key_hint: str | None = None
+    moneyflow_key_hint: str | None = None
     propline_odds_status: str | None = None
 
 
@@ -249,6 +263,8 @@ class StatusOut(BaseModel):
     game_line_source: str
     football_extra_leagues: list[str]
     football_east_enabled: bool
+    moneyflow_enabled: bool
+    moneyflow_status: str | None = None
     # True only while PropLine actually serves the game lines (source set to
     # PropLine AND its key present; otherwise OddsPapi still does).
     game_lines_via_propline: bool = False
@@ -356,6 +372,8 @@ async def get_status():
         game_line_source=monitor.game_line_source,
         football_extra_leagues=monitor.football_extra_leagues,
         football_east_enabled=monitor.football_east_enabled,
+        moneyflow_enabled=monitor.money_flow.enabled,
+        moneyflow_status=monitor.money_flow.status,
         game_lines_via_propline=monitor.game_lines_via_propline,
         use_mock_data=monitor.client.use_mock,
         requests_remaining=monitor.client.requests_remaining,
@@ -457,12 +475,16 @@ def _settings_out() -> SettingsOut:
     toa_key = monitor.clients["theoddsapi"].api_key
     pl_key = monitor.clients["propline"].api_key
     plo_key = monitor.clients["propline_odds"].api_key
+    mf_key = monitor.money_flow.api_key
     return SettingsOut(
         propline_odds_key_hint=f"…{plo_key[-4:]}" if plo_key else None,
+        moneyflow_key_hint=f"…{mf_key[-4:]}" if mf_key else None,
         propline_odds_status=_propline_status("propline_odds"),
         game_line_source=monitor.game_line_source,
         football_extra_leagues=monitor.football_extra_leagues,
         football_east_enabled=monitor.football_east_enabled,
+        moneyflow_enabled=monitor.money_flow.enabled,
+        moneyflow_status=monitor.money_flow.status,
         oddspapi_key_hint=f"…{op_key[-4:]}" if op_key else None,
         theoddsapi_key_hint=f"…{toa_key[-4:]}" if toa_key else None,
         propline_key_hint=f"…{pl_key[-4:]}" if pl_key else None,
@@ -581,6 +603,8 @@ async def update_settings(body: SettingsIn):
         game_line_source=body.game_line_source,
         football_extra_leagues=body.football_extra_leagues,
         football_east_enabled=body.football_east_enabled,
+        moneyflow_enabled=body.moneyflow_enabled,
+        moneyflow_api_key=_clean_key(body.moneyflow_api_key),
         telegram_token=body.telegram_token,
         telegram_chat_id=body.telegram_chat_id,
         oddspapi_api_key=(body.oddspapi_api_key.strip() or None)
@@ -596,6 +620,15 @@ async def update_settings(body: SettingsIn):
         if sent and getattr(pl, "api_key", None) and hasattr(pl, "check_key"):
             await pl.check_key()
     return _settings_out()
+
+
+@api.get("/moneyflow")
+async def money_flow_recent():
+    """Betfair money-flow photos of the last 12 h (dashboard panel)."""
+    return {"photos": await monitor.money_flow.recent(),
+            "status": monitor.money_flow.status,
+            "enabled": monitor.money_flow.enabled,
+            "has_key": bool(monitor.money_flow.api_key)}
 
 
 @api.post("/propline/check")

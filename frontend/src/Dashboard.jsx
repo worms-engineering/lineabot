@@ -59,6 +59,7 @@ export default function Dashboard() {
   const [settings, setSettings] = useState(null);
   const [snapshot, setSnapshot] = useState(null);
   const [alerts, setAlerts] = useState([]);
+  const [flow, setFlow] = useState(null);  // Betfair money-flow photos
   const [results, setResults] = useState(null);
   const loadResults = useCallback(async () => {
     try {
@@ -99,6 +100,7 @@ export default function Dashboard() {
       setSettings(cfg.data);
       setSnapshot(snap.data);
       setAlerts(alertsResp.data.alerts || []);
+      axios.get(`${API}/moneyflow`).then(r => setFlow(r.data)).catch(() => {});
     } catch (e) {
       console.error(e);
     }
@@ -124,6 +126,7 @@ export default function Dashboard() {
       setStatus(s.data);
       setSnapshot(snap.data);
       setAlerts(alertsResp.data.alerts || []);
+      axios.get(`${API}/moneyflow`).then(r => setFlow(r.data)).catch(() => {});
       loadResults();
     } catch (e) {
       console.error(e);
@@ -380,6 +383,21 @@ export default function Dashboard() {
     }
   };
 
+  const flowOn = !!status?.moneyflow_enabled;
+  const toggleFlow = async () => {
+    try {
+      await axios.put(`${API}/settings`, { moneyflow_enabled: !flowOn });
+      toast[flowOn ? "info" : "success"](`Flussi Betfair ${flowOn ? "disattivati" : "attivati"}`);
+      await loadAll();
+    } catch (e) {
+      toast.error("Errore: " + (e?.response?.data?.detail || e.message));
+    }
+  };
+  // latest photo per match, soonest kick-off first
+  const flowLatest = Object.values((flow?.photos || []).reduce((acc, p) => {
+    if (!acc[p.fixture_id] || acc[p.fixture_id].taken_at < p.taken_at) acc[p.fixture_id] = p;
+    return acc;
+  }, {})).sort((a, b) => a.start_epoch - b.start_epoch);
   const whale = !!status?.whale_enabled;
   const toggleWhale = async () => {
     try {
@@ -757,6 +775,41 @@ export default function Dashboard() {
                 title={pm.props_uecl.tip} />
               <SportToggle testId="props_unl-toggle" emoji="⚽" label="Nations L." sub="nazionali" on={pm.props_unl.on} onClick={() => togglePmSport("props_unl", pm.props_unl.on, pm.props_unl.name)} tone="#BF5AF2"
                 title={pm.props_unl.tip} />
+            </div>
+
+            <GroupLabel note="Betfair · OddsPapi">💰 Flussi di denaro</GroupLabel>
+            <div className="grid grid-cols-2 gap-1">
+              <SportToggle testId="moneyflow-toggle" emoji="💰" label="Betfair" sub="Romania · Serbia · Croazia" on={flowOn} onClick={toggleFlow} tone="#FFD60A"
+                title="Soldi abbinati sul Betfair Exchange internazionale (1X2) a 90, 45 e 15 minuti dall'inizio. Alert Telegram quando i nuovi soldi si concentrano su un esito molto più di quanto dica la quota. Serve la key OddsPapi dei flussi in Settings." />
+            </div>
+            <div className="mt-1 space-y-1" data-testid="moneyflow-panel">
+              {flowOn && !flow?.has_key && (
+                <div className="text-[10px] text-[#FF9F0A]">Inserisci in Settings la key OddsPapi · flussi Betfair.</div>
+              )}
+              {flowOn && status?.moneyflow_status && (
+                <div className={`text-[10px] ${status.moneyflow_status.startsWith("✓") ? "text-zinc-500" : "text-[#FF3B30]"}`}>
+                  {status.moneyflow_status}
+                </div>
+              )}
+              {flowOn && flowLatest.map(p => (
+                <div key={p.fixture_id} data-testid="moneyflow-row"
+                  className={`text-[10px] leading-snug border px-2 py-1 ${p.hot ? "border-[#FFD60A]/60" : "border-white/10"}`}>
+                  <div className="flex justify-between gap-2 text-zinc-300">
+                    <span className="truncate">{p.hot ? "🔥 " : ""}{p.player1} – {p.player2}</span>
+                    <span className="shrink-0 text-zinc-500">T-{p.checkpoint} · {Math.round(p.total).toLocaleString("it-IT")}</span>
+                  </div>
+                  <div className="font-mono text-zinc-500">
+                    {["1", "X", "2"].map(k => {
+                      const o = p.outcomes?.[k] || {};
+                      return (
+                        <span key={k} className={`mr-2 ${p.hot === k ? "text-[#FFD60A]" : ""}`}>
+                          {k} {o.price} · {Math.round((o.share || 0) * 100)}%
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
             <div className="mt-2">
               <QuotaMeter
@@ -1303,6 +1356,7 @@ function SettingsDialog({ settings, onSaved, customSound, onUploadSound, onReset
   const [theoddsapiKey, setTheoddsapiKey] = useState("");
   const [proplineKey, setProplineKey] = useState("");
   const [proplineOddsKey, setProplineOddsKey] = useState("");
+  const [flowKey, setFlowKey] = useState("");
   const [checkingPl, setCheckingPl] = useState("");
   // which: "props" (player-props key) or "odds" (Pinnacle game-lines key)
   const checkPropline = async (which = "props") => {
@@ -1342,13 +1396,14 @@ function SettingsDialog({ settings, onSaved, customSound, onUploadSound, onReset
       if (theoddsapiKey.trim()) body.theoddsapi_api_key = theoddsapiKey.trim();
       if (proplineKey.trim()) body.propline_api_key = proplineKey.trim();
       if (proplineOddsKey.trim()) body.propline_odds_api_key = proplineOddsKey.trim();
+      if (flowKey.trim()) body.moneyflow_api_key = flowKey.trim();
       const res = await axios.put(`${API}/settings`, body);
       toast.success("Impostazioni salvate");
       for (const [sent, st, name] of [[body.propline_api_key, res?.data?.propline_status, "PropLine"],
         [body.propline_odds_api_key, res?.data?.propline_odds_status, "PropLine quote"]]) {
         if (sent && st) (st.startsWith("✓") ? toast.success : toast.error)(`${name}: ${st}`, { duration: 10000 });
       }
-      setToken(""); setChatId(""); setOddspapiKey(""); setTheoddsapiKey(""); setProplineKey(""); setProplineOddsKey("");
+      setToken(""); setChatId(""); setOddspapiKey(""); setTheoddsapiKey(""); setProplineKey(""); setProplineOddsKey(""); setFlowKey("");
       await onSaved();
       setOpen(false);
     } catch (e) {
@@ -1536,6 +1591,23 @@ function SettingsDialog({ settings, onSaved, customSound, onUploadSound, onReset
                 >
                   {checkingPl === "odds" ? "..." : "Verifica"}
                 </button>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-xs uppercase tracking-widest text-zinc-400">OddsPapi key · flussi Betfair</div>
+            <div className="text-[10px] text-zinc-600">Key separata da quella delle quote: serve solo per i flussi di denaro Betfair (Romania, Serbia, Croazia). Usa al massimo ~230 richieste al mese. Lascia vuoto per non cambiare.</div>
+            <Input
+              data-testid="settings-moneyflow-key"
+              value={flowKey}
+              onChange={e => setFlowKey(e.target.value)}
+              placeholder="es. cd77..."
+              className="rounded-none bg-[#0A0A0A] border-white/20 font-mono"
+            />
+            {settings?.moneyflow_key_hint && (
+              <div className="text-[10px] uppercase tracking-widest text-[#32D74B]">
+                Key {settings.moneyflow_key_hint}{settings.moneyflow_status ? ` — ${settings.moneyflow_status}` : ""}
               </div>
             )}
           </div>
