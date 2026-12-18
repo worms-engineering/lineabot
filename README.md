@@ -169,6 +169,9 @@ Variabili d'ambiente (le stesse di `backend/.env.example`):
   (ogni minuto) finché alla key restano almeno `PROPLINE_ODDS_FAST_RESERVE` richieste (default 300);
   sotto torna ogni `PROPLINE_ODDS_SLOW_INTERVAL` secondi (default 180). Con OddsPapi resta allo scan
   principale
+  **Leghe extra calcio** (solo con PropLine, spente di default, una per una dalla dashboard sotto il
+  pulsante Calcio): 2. Bundesliga, Belgio, Scozia, Grecia, Svizzera, Segunda División, Coupe de France.
+  Ognuna attiva consuma richieste della key quote quando ha partite nella finestra
 - `PROPLINE_DARTS_INTERVAL` — **freccette** (vincente incontro) dai book USA via PropLine, con la key dei
   player props: PropLine non ha Pinnacle né book italiani sulle freccette, quindi vale la regola multi-book
   (DraftKings da solo o due book insieme). Controllo ogni N secondi (default 300). Esiti n/d: PropLine non

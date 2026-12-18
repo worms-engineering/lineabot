@@ -46,6 +46,18 @@ GAME_KEYS: dict[str, list[tuple[str, str | None]]] = {
     "nfl": [("football_nfl", "NFL")],
 }
 SUPPORTED_SPORTS = set(GAME_KEYS)
+# Optional football leagues (added 2026-12-18, off by default: each one with
+# a game in the window costs a request per scan on the odds key). The monitor
+# passes the enabled ids as `tournament_filter`. id -> (sport key, label).
+EXTRA_FOOTBALL: dict[str, tuple[str, str]] = {
+    "de2": ("soccer_germany_bundesliga2", "2. Bundesliga"),
+    "be": ("soccer_belgium_pro_league", "Belgian Pro League"),
+    "sco": ("soccer_scottish_premiership", "Scottish Premiership"),
+    "gr": ("soccer_greek_super_league", "Greek Super League"),
+    "ch": ("soccer_swiss_super_league", "Swiss Super League"),
+    "es2": ("soccer_spain_segunda_division", "Segunda División"),
+    "frcup": ("soccer_france_coupe_de_france", "Coupe de France"),
+}
 H2H_MARKET_NAME = "Match Winner"
 TOTALS_MARKET_NAME = "Total"
 # A league with no game in the window is re-read this often (its odds response
@@ -160,7 +172,10 @@ class PropLineOddsClient(PropLineClient):
                 return None  # quota low: back to every 3 min, keep the snapshot
         self._last_sport_poll[sport] = now
         out: list[dict] = []
-        for key, label in GAME_KEYS[sport]:
+        keys = list(GAME_KEYS[sport])
+        if sport == "football":
+            keys += [EXTRA_FOOTBALL[i] for i in tournament_filter or () if i in EXTRA_FOOTBALL]
+        for key, label in keys:
             hit = self._game_schedule.get(key)
             if (hit is not None and now - hit[0] < SCHEDULE_TTL
                     and not any(start_epoch < t <= end_epoch for t in hit[1])):

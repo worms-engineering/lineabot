@@ -25,7 +25,8 @@ from pymongo import UpdateOne
 from theoddsapi_client import TheOddsApiClient
 from oddspapi_client import OddsPapiClient
 from propline_client import PropLineClient
-from propline_odds_client import PropLineOddsClient, SUPPORTED_SPORTS as PROPLINE_GAME_SPORTS
+from propline_odds_client import (EXTRA_FOOTBALL, PropLineOddsClient,
+                                  SUPPORTED_SPORTS as PROPLINE_GAME_SPORTS)
 from propline_client import _book_label as pl_book_label
 from telegram_client import TelegramClient
 from key_rotation import generate_oddspapi_key, KeyRotationError
@@ -368,6 +369,8 @@ class TennisMonitor:
                                  if DEFAULT_GAME_LINE_SOURCE in GAME_LINE_SOURCES else "oddspapi")
         self.provider = DEFAULT_PROVIDER
         self.football_provider = "oddspapi"  # switch to "theoddsapi" later in-season
+        # optional PropLine-only football leagues (ids of EXTRA_FOOTBALL), off by default
+        self.football_extra_leagues: list[str] = []
         self.drop_threshold = drop_threshold
         # Football has many more markets/books moving at once than tennis or
         # basketball, which was flooding alerts at the same 5% default -
@@ -509,6 +512,9 @@ class TennisMonitor:
                 self.football_provider = cfg["football_provider"]
             if cfg.get("game_line_source") in GAME_LINE_SOURCES:
                 self.game_line_source = cfg["game_line_source"]
+            if isinstance(cfg.get("football_extra_leagues"), list):
+                self.football_extra_leagues = [i for i in cfg["football_extra_leagues"]
+                                               if i in EXTRA_FOOTBALL]
             # OddsPapi key: a key stored here (set from the dashboard, or written
             # by auto-rotation) takes precedence and wins. The ODDSPAPI_KEY env
             # var, applied in the client's __init__, is only the initial seed used
@@ -580,6 +586,7 @@ class TennisMonitor:
                             provider: str | None = None,
                             football_provider: str | None = None,
                             game_line_source: str | None = None,
+                            football_extra_leagues: list[str] | None = None,
                             telegram_token: str | None = None,
                             telegram_chat_id: str | None = None,
                             oddspapi_api_key: str | None = None,
@@ -674,6 +681,12 @@ class TennisMonitor:
                 raise ValueError(f"unknown game_line_source: {game_line_source}")
             self.game_line_source = game_line_source
             update["game_line_source"] = game_line_source
+        if football_extra_leagues is not None:
+            bad = [i for i in football_extra_leagues if i not in EXTRA_FOOTBALL]
+            if bad:
+                raise ValueError(f"unknown football league: {bad}")
+            self.football_extra_leagues = [i for i in EXTRA_FOOTBALL if i in football_extra_leagues]
+            update["football_extra_leagues"] = self.football_extra_leagues
         if telegram_token is not None:
             self.telegram.token = telegram_token
             update["telegram_token"] = telegram_token
@@ -845,7 +858,8 @@ class TennisMonitor:
             if prov == "propline_odds":
                 if sport not in PROPLINE_GAME_SPORTS:
                     continue
-                wl = None
+                # football: the optional leagues ride in the whitelist slot
+                wl = (list(self.football_extra_leagues) or None) if sport == "football" else None
             plan.append((sport, prov, wl))
         if self.darts_enabled:
             # Darts: sportsbooks via PropLine (no Pinnacle), multi-book rule.
@@ -996,6 +1010,7 @@ class TennisMonitor:
                 "football_enabled": self.football_enabled,
                 "football_provider": self.football_provider,
                 "game_line_source": self.game_line_source,
+                "football_extra_leagues": self.football_extra_leagues,
                 "f1_enabled": self.f1_enabled,
                 "mlb_enabled": self.mlb_enabled,
                 "nba_props_enabled": self.nba_props_enabled,

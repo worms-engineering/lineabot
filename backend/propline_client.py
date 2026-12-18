@@ -146,6 +146,7 @@ SOCCER_SPORT_KEYS = [
     ("coppa italia", "soccer_italy_coppa_italia"),
     ("serie a", "soccer_serie_a"),
     ("serie b", "soccer_italy_serie_b"),
+    ("2. bundesliga", "soccer_germany_bundesliga2"),  # before "bundesliga"
     ("bundesliga", "soccer_bundesliga"),
     ("ligue 1", "soccer_ligue_1"),
     ("eredivisie", "soccer_eredivisie"),
@@ -159,6 +160,13 @@ SOCCER_SPORT_KEYS = [
     ("dfb", "soccer_germany_dfb_pokal"),
     ("süper lig", "soccer_turkey_super_lig"),
     ("super lig", "soccer_turkey_super_lig"),
+    # optional leagues (propline_odds_client.EXTRA_FOOTBALL)
+    ("belgian pro league", "soccer_belgium_pro_league"),
+    ("scottish premiership", "soccer_scottish_premiership"),
+    ("greek super league", "soccer_greek_super_league"),
+    ("swiss super league", "soccer_swiss_super_league"),
+    ("segunda divisi", "soccer_spain_segunda_division"),
+    ("coupe de france", "soccer_france_coupe_de_france"),
 ]
 XCHECK_TTL = 60.0              # share one odds read between alerts of a scan
 SPORTS_LIST_TTL = 24 * 3600.0  # /v1/sports barely changes

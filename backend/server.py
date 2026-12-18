@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
 
 from monitor import FAST_LOOP_SPORTS, GAME_LINE_SOURCES, ODDS_PROVIDERS, TennisMonitor
+from propline_odds_client import EXTRA_FOOTBALL
 from settlement import RESULTS_SINCE, Settler, summarize, under_current_rules
 
 ROOT_DIR = Path(__file__).parent
@@ -158,6 +159,7 @@ class SettingsIn(BaseModel):
     provider: str | None = None
     football_provider: str | None = None
     game_line_source: str | None = None
+    football_extra_leagues: list[str] | None = None
     telegram_token: str | None = None
     telegram_chat_id: str | None = None
     oddspapi_api_key: str | None = None
@@ -194,6 +196,7 @@ class SettingsOut(BaseModel):
     provider: str
     football_provider: str
     game_line_source: str
+    football_extra_leagues: list[str]
     providers: list[str]
     telegram_configured: bool
     refresh_minutes: int
@@ -242,6 +245,7 @@ class StatusOut(BaseModel):
     provider: str
     football_provider: str
     game_line_source: str
+    football_extra_leagues: list[str]
     # True only while PropLine actually serves the game lines (source set to
     # PropLine AND its key present; otherwise OddsPapi still does).
     game_lines_via_propline: bool = False
@@ -345,6 +349,7 @@ async def get_status():
         provider=monitor.provider,
         football_provider=monitor.football_provider,
         game_line_source=monitor.game_line_source,
+        football_extra_leagues=monitor.football_extra_leagues,
         game_lines_via_propline=monitor.game_lines_via_propline,
         use_mock_data=monitor.client.use_mock,
         requests_remaining=monitor.client.requests_remaining,
@@ -450,6 +455,7 @@ def _settings_out() -> SettingsOut:
         propline_odds_key_hint=f"…{plo_key[-4:]}" if plo_key else None,
         propline_odds_status=_propline_status("propline_odds"),
         game_line_source=monitor.game_line_source,
+        football_extra_leagues=monitor.football_extra_leagues,
         oddspapi_key_hint=f"…{op_key[-4:]}" if op_key else None,
         theoddsapi_key_hint=f"…{toa_key[-4:]}" if toa_key else None,
         propline_key_hint=f"…{pl_key[-4:]}" if pl_key else None,
@@ -535,6 +541,9 @@ async def update_settings(body: SettingsIn):
         raise HTTPException(400, f"Unknown football_provider: {body.football_provider}")
     if body.game_line_source is not None and body.game_line_source not in GAME_LINE_SOURCES:
         raise HTTPException(400, f"Unknown game_line_source: {body.game_line_source}")
+    bad = [i for i in body.football_extra_leagues or [] if i not in EXTRA_FOOTBALL]
+    if bad:
+        raise HTTPException(400, f"Unknown football league: {bad}")
     await monitor.save_settings(
         drop_threshold=body.drop_threshold,
         football_drop_threshold=body.football_drop_threshold,
@@ -563,6 +572,7 @@ async def update_settings(body: SettingsIn):
         provider=body.provider,
         football_provider=body.football_provider,
         game_line_source=body.game_line_source,
+        football_extra_leagues=body.football_extra_leagues,
         telegram_token=body.telegram_token,
         telegram_chat_id=body.telegram_chat_id,
         oddspapi_api_key=(body.oddspapi_api_key.strip() or None)

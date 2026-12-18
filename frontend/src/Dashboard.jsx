@@ -26,6 +26,9 @@ const SOURCE_PILL = {
   propline_odds: { label: "Pinnacle", color: "#007AFF", title: "Fonte quote: Pinnacle via PropLine" },
   default: { label: "Pinnacle", color: "#007AFF", title: "Fonte quote: Pinnacle (sharp book)" },
 };
+// Optional football leagues (backend propline_odds_client.EXTRA_FOOTBALL).
+const EXTRA_LEAGUES = [["de2", "2. Bundesliga"], ["be", "Belgio"], ["sco", "Scozia"],
+  ["gr", "Grecia"], ["ch", "Svizzera"], ["es2", "Segunda"], ["frcup", "Coupe de France"]];
 const SPORT_EMOJI = { tennis: "🎾", basketball: "🏀", football: "⚽", hockey: "🏒", nfl: "🏈", darts: "🎯", volley: "🏐", f1: "🏎️", mlb: "⚾", nba_props: "🏀", props_nba: "🏀", props_seriea: "⚽", props_epl: "⚽", props_ucl: "⚽", props_uel: "⚽", props_uecl: "⚽", props_unl: "⚽", outright: "🏆" };
 
 // A match is "underway/over" for the alert log if its start time has passed,
@@ -446,6 +449,20 @@ export default function Dashboard() {
   };
   const providerLabels = viaPropline ? { oddspapi: "PropLine" } : undefined;
 
+  // Optional football leagues, PropLine only, off by default (quota).
+  const extraLeagues = status?.football_extra_leagues || [];
+  const toggleExtraLeague = async (id, name) => {
+    const on = extraLeagues.includes(id);
+    const next = on ? extraLeagues.filter((x) => x !== id) : [...extraLeagues, id];
+    try {
+      await axios.put(`${API}/settings`, { football_extra_leagues: next });
+      toast[on ? "info" : "success"](`${name} ${on ? "disattivata" : "attivata"}`);
+      await loadAll();
+    } catch (e) {
+      toast.error("Errore: " + (e?.response?.data?.detail || e.message));
+    }
+  };
+
   const footballProvider = status?.football_provider;
   const setFootballProvider = async (p) => {
     if (!p || p === footballProvider) return;
@@ -650,6 +667,28 @@ export default function Dashboard() {
                     color="#32D74B"
                     labels={providerLabels}
                   />
+                </div>
+              )}
+              {football && viaPropline && (
+                <div className="space-y-1" data-testid="football-extra-leagues">
+                  <span className="text-[10px] uppercase tracking-widest text-zinc-500"
+                    title="Campionati in più per il calcio, solo con le quote da PropLine. Spenti di default: ognuno con partite nella finestra consuma richieste della key quote.">
+                    Leghe extra calcio
+                  </span>
+                  <div className="flex flex-wrap gap-1">
+                    {EXTRA_LEAGUES.map(([id, name]) => {
+                      const on = extraLeagues.includes(id);
+                      return (
+                        <button key={id} type="button" data-testid={`extra-league-${id}`}
+                          onClick={() => toggleExtraLeague(id, name)}
+                          className={`px-2 py-0.5 rounded-full text-[10px] border transition-colors ${on
+                            ? "border-[#32D74B] text-[#32D74B] bg-[#32D74B]/10"
+                            : "border-zinc-700 text-zinc-500 hover:text-zinc-300"}`}>
+                          {name}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
               {proplineNoKey && (
