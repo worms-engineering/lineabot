@@ -229,6 +229,29 @@ FOOTBALL_WHITELIST_ODDSPAPI = [
     # the user's request: minor sides, books barely price them.
 ]
 
+# Eastern-European top flights (added 2026-12-18), read from OddsPapi ONLY,
+# also while PropLine serves the other game lines (PropLine has none of
+# them). Each league: its OddsPapi tournamentId (= Sportradar unique id;
+# Ekstraklasa 202 and Romania 152 confirmed on oddspapi.io) plus exact-name
+# fallbacks, all scoped to the country. No settlement: PropLine has no
+# scores for them (results stay "n/d", like Serie C).
+FOOTBALL_EAST_ODDSPAPI = [
+    ("poland", 202), ("poland", "ekstraklasa"), ("poland", "pko bp ekstraklasa"),
+    ("czech", 172), ("czech", "1. liga"), ("czech", "chance liga"), ("czech", "first league"),
+    ("croatia", 170), ("croatia", "hnl"), ("croatia", "1. hnl"), ("croatia", "supersport hnl"),
+    ("serbia", 210), ("serbia", "superliga"), ("serbia", "super liga"),
+    ("serbia", "mozzart bet superliga"),
+    ("romania", 152), ("romania", "superliga"), ("romania", "liga i"), ("romania", "liga 1"),
+    ("ukraine", 218), ("ukraine", "premier league"), ("ukraine", "premier liga"),
+    ("israel", 266), ("israel", "premier league"), ("israel", "ligat ha'al"),
+    ("cyprus", "1. division"), ("cyprus", "1st division"), ("cyprus", "first division"),
+    ("cyprus", "cyprus league"), ("cyprus", "cyta championship"),
+    ("bulgaria", 247), ("bulgaria", "parva liga"), ("bulgaria", "first league"),
+    ("bulgaria", "efbet liga"),
+    ("slovakia", 211), ("slovakia", "nike liga"), ("slovakia", "niké liga"),
+    ("slovakia", "superliga"), ("slovakia", "1. liga"),
+]
+
 # Football on The Odds API uses a fixed sport-key whitelist instead
 # (FOOTBALL_LEAGUE_KEYS in theoddsapi_client.py), so no name-based filter here.
 
@@ -371,6 +394,8 @@ class TennisMonitor:
         self.football_provider = "oddspapi"  # switch to "theoddsapi" later in-season
         # optional PropLine-only football leagues (ids of EXTRA_FOOTBALL), off by default
         self.football_extra_leagues: list[str] = []
+        # Eastern-European top flights, always from OddsPapi (FOOTBALL_EAST_ODDSPAPI)
+        self.football_east_enabled = True
         self.drop_threshold = drop_threshold
         # Football has many more markets/books moving at once than tennis or
         # basketball, which was flooding alerts at the same 5% default -
@@ -512,6 +537,8 @@ class TennisMonitor:
                 self.football_provider = cfg["football_provider"]
             if cfg.get("game_line_source") in GAME_LINE_SOURCES:
                 self.game_line_source = cfg["game_line_source"]
+            if "football_east_enabled" in cfg:
+                self.football_east_enabled = bool(cfg["football_east_enabled"])
             if isinstance(cfg.get("football_extra_leagues"), list):
                 self.football_extra_leagues = [i for i in cfg["football_extra_leagues"]
                                                if i in EXTRA_FOOTBALL]
@@ -587,6 +614,7 @@ class TennisMonitor:
                             football_provider: str | None = None,
                             game_line_source: str | None = None,
                             football_extra_leagues: list[str] | None = None,
+                            football_east_enabled: bool | None = None,
                             telegram_token: str | None = None,
                             telegram_chat_id: str | None = None,
                             oddspapi_api_key: str | None = None,
@@ -687,6 +715,9 @@ class TennisMonitor:
                 raise ValueError(f"unknown football league: {bad}")
             self.football_extra_leagues = [i for i in EXTRA_FOOTBALL if i in football_extra_leagues]
             update["football_extra_leagues"] = self.football_extra_leagues
+        if football_east_enabled is not None:
+            self.football_east_enabled = bool(football_east_enabled)
+            update["football_east_enabled"] = self.football_east_enabled
         if telegram_token is not None:
             self.telegram.token = telegram_token
             update["telegram_token"] = telegram_token
@@ -842,6 +873,8 @@ class TennisMonitor:
             # name-based whitelist (worldwide calendar), The Odds API filters
             # via its own fixed sport-key list internally (whitelist=None).
             whitelist = FOOTBALL_WHITELIST_ODDSPAPI if self.football_provider == "oddspapi" else None
+            if whitelist is not None and self.football_east_enabled:
+                whitelist = whitelist + FOOTBALL_EAST_ODDSPAPI
             game.append(("football", self.football_provider, whitelist))
         if self.hockey_enabled:
             game.append(("hockey", "oddspapi", HOCKEY_WHITELIST))
@@ -899,6 +932,28 @@ class TennisMonitor:
         sport has a `<sport>_enabled` toggle)."""
         return bool(getattr(self, f"{sport}_enabled", True))
 
+    async def _fetch_east_football(self, raw: list[dict] | None, start: int, end: int,
+                                   sport_errors: dict, dry_run_notify: bool) -> list[dict] | None:
+        """Add the OddsPapi-only football leagues to matches read from another
+        provider. Their failure never hides the main provider's matches."""
+        client = self.clients["oddspapi"]
+        try:
+            east = await client.get_pinnacle_matches("football", start, end, FOOTBALL_EAST_ODDSPAPI)
+        except Exception as e:
+            logger.warning("scan football (OddsPapi east) failed: %s", e)
+            sport_errors["football_oddspapi"] = str(e)
+            east = []
+        if getattr(client, "quota_exhausted", False):
+            if not dry_run_notify:
+                await self._notify_quota_exhausted("oddspapi")
+        else:
+            self._quota_alerted.discard("oddspapi")
+        for m in east or []:
+            m["provider"] = "oddspapi"
+        if raw is None and "football" not in sport_errors:
+            return None  # main provider skipped this cycle: keep the whole snapshot
+        return (raw or []) + list(east or [])
+
     async def _scan_impl(self, dry_run_notify: bool,
                          sports: tuple[str, ...] | None = None) -> dict:
         """Fetch -> evaluate -> alert, one sport at a time: a sport's drop
@@ -940,6 +995,9 @@ class TennisMonitor:
             except Exception as e:
                 logger.warning("scan sport=%s provider=%s failed: %s", sport, prov, e)
                 sport_errors[sport] = str(e)
+            if sport == "football" and prov != "oddspapi" and self.football_east_enabled:
+                raw = await self._fetch_east_football(raw, window_start, sport_end,
+                                                      sport_errors, dry_run_notify)
             # Checked on both success and failure: OddsPapi only flags
             # quota_exhausted via a raised error, but The Odds API can also
             # flip it on a *successful* call once requests_remaining hits 0.
@@ -960,7 +1018,7 @@ class TennisMonitor:
                 continue
             for m in raw or []:
                 m["sport"] = sport
-                m["provider"] = prov
+                m.setdefault("provider", prov)
             await self._process_sport(sport, raw or [], now_dt, dry_run_notify,
                                       alert_tasks, totals)
 
@@ -1011,6 +1069,7 @@ class TennisMonitor:
                 "football_provider": self.football_provider,
                 "game_line_source": self.game_line_source,
                 "football_extra_leagues": self.football_extra_leagues,
+                "football_east_enabled": self.football_east_enabled,
                 "f1_enabled": self.f1_enabled,
                 "mlb_enabled": self.mlb_enabled,
                 "nba_props_enabled": self.nba_props_enabled,

@@ -123,6 +123,9 @@ def _matches_whitelist(fx: dict, patterns) -> bool:
     The loose 3-tuple modes never match women's / youth / reserve editions
     ("UEFA Champions League Women", "Serie B Women", U19...): name those with
     an exact 2-tuple if wanted (volleyball does).
+    - a (category, tournament_id) 2-tuple with an int id: the OddsPapi
+      tournamentId (Sportradar's unique-tournament id, e.g. Ekstraklasa 202),
+      still scoped to the category so a wrong id can't pull in another league.
     A None category means "any" (international/UEFA competitions).
     """
     if not patterns:
@@ -137,7 +140,8 @@ def _matches_whitelist(fx: dict, patterns) -> bool:
                 name_ok = name_ok and not _NOT_SENIOR.search(name)
             else:
                 cat_pat, name_pat = p
-                name_ok = name == name_pat
+                name_ok = (fx.get("tournamentId") == name_pat if isinstance(name_pat, int)
+                           else name == name_pat)
             if name_ok and (cat_pat is None or cat_pat in category):
                 return True
         elif p in name:

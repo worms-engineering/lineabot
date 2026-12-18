@@ -172,6 +172,10 @@ Variabili d'ambiente (le stesse di `backend/.env.example`):
   **Leghe extra calcio** (solo con PropLine, spente di default, una per una dalla dashboard sotto il
   pulsante Calcio): 2. Bundesliga, Belgio, Scozia, Grecia, Svizzera, Segunda División, Coupe de France.
   Ognuna attiva consuma richieste della key quote quando ha partite nella finestra
+  **Est Europa** (pulsante "Est Europa · OddsPapi", acceso di default): massime serie di Polonia,
+  Rep. Ceca, Croazia, Serbia, Romania, Ucraina, Israele, Cipro, Bulgaria e Slovacchia, lette **sempre da
+  OddsPapi** (PropLine non le ha), anche quando le altre quote arrivano da PropLine. Riconosciute per
+  tournamentId OddsPapi o nome esatto, sempre dentro il paese. Esiti non calcolati (n/d, come la Serie C)
 - `PROPLINE_DARTS_INTERVAL` — **freccette** (vincente incontro) dai book USA via PropLine, con la key dei
   player props: PropLine non ha Pinnacle né book italiani sulle freccette, quindi vale la regola multi-book
   (DraftKings da solo o due book insieme). Controllo ogni N secondi (default 300). Esiti n/d: PropLine non

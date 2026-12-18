@@ -451,6 +451,16 @@ export default function Dashboard() {
 
   // Optional football leagues, PropLine only, off by default (quota).
   const extraLeagues = status?.football_extra_leagues || [];
+  const eastOn = !!status?.football_east_enabled;
+  const toggleEast = async () => {
+    try {
+      await axios.put(`${API}/settings`, { football_east_enabled: !eastOn });
+      toast[eastOn ? "info" : "success"](`Est Europa ${eastOn ? "disattivato" : "attivato"}`);
+      await loadAll();
+    } catch (e) {
+      toast.error("Errore: " + (e?.response?.data?.detail || e.message));
+    }
+  };
   const toggleExtraLeague = async (id, name) => {
     const on = extraLeagues.includes(id);
     const next = on ? extraLeagues.filter((x) => x !== id) : [...extraLeagues, id];
@@ -669,14 +679,21 @@ export default function Dashboard() {
                   />
                 </div>
               )}
-              {football && viaPropline && (
+              {football && (
                 <div className="space-y-1" data-testid="football-extra-leagues">
                   <span className="text-[10px] uppercase tracking-widest text-zinc-500"
                     title="Campionati in più per il calcio, solo con le quote da PropLine. Spenti di default: ognuno con partite nella finestra consuma richieste della key quote.">
                     Leghe extra calcio
                   </span>
                   <div className="flex flex-wrap gap-1">
-                    {EXTRA_LEAGUES.map(([id, name]) => {
+                    <button type="button" data-testid="extra-league-east" onClick={toggleEast}
+                      title="Massime serie di Polonia, Rep. Ceca, Croazia, Serbia, Romania, Ucraina, Israele, Cipro, Bulgaria e Slovacchia: sempre da OddsPapi (PropLine non le ha), anche con le altre quote da PropLine. Esiti non calcolati."
+                      className={`px-2 py-0.5 rounded-full text-[10px] border transition-colors ${eastOn
+                        ? "border-[#32D74B] text-[#32D74B] bg-[#32D74B]/10"
+                        : "border-zinc-700 text-zinc-500 hover:text-zinc-300"}`}>
+                      Est Europa · OddsPapi
+                    </button>
+                    {viaPropline && EXTRA_LEAGUES.map(([id, name]) => {
                       const on = extraLeagues.includes(id);
                       return (
                         <button key={id} type="button" data-testid={`extra-league-${id}`}

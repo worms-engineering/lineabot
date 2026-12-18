@@ -160,6 +160,7 @@ class SettingsIn(BaseModel):
     football_provider: str | None = None
     game_line_source: str | None = None
     football_extra_leagues: list[str] | None = None
+    football_east_enabled: bool | None = None
     telegram_token: str | None = None
     telegram_chat_id: str | None = None
     oddspapi_api_key: str | None = None
@@ -197,6 +198,7 @@ class SettingsOut(BaseModel):
     football_provider: str
     game_line_source: str
     football_extra_leagues: list[str]
+    football_east_enabled: bool
     providers: list[str]
     telegram_configured: bool
     refresh_minutes: int
@@ -246,6 +248,7 @@ class StatusOut(BaseModel):
     football_provider: str
     game_line_source: str
     football_extra_leagues: list[str]
+    football_east_enabled: bool
     # True only while PropLine actually serves the game lines (source set to
     # PropLine AND its key present; otherwise OddsPapi still does).
     game_lines_via_propline: bool = False
@@ -283,6 +286,8 @@ def _quota_warning() -> str | None:
     # OddsPapi for PropLine while PropLine is the game-line source).
     in_use = {prov for sport, prov, _ in monitor._scan_plan()
               if sport in ("tennis", "basketball", "football", "hockey", "volley", "nfl")}
+    if monitor.football_enabled and monitor.football_east_enabled:
+        in_use.add("oddspapi")  # Eastern-European leagues: OddsPapi only
     if ((monitor.props_nba_enabled or monitor.props_seriea_enabled
          or monitor.props_epl_enabled or monitor.props_ucl_enabled
          or monitor.props_uel_enabled or monitor.props_uecl_enabled
@@ -350,6 +355,7 @@ async def get_status():
         football_provider=monitor.football_provider,
         game_line_source=monitor.game_line_source,
         football_extra_leagues=monitor.football_extra_leagues,
+        football_east_enabled=monitor.football_east_enabled,
         game_lines_via_propline=monitor.game_lines_via_propline,
         use_mock_data=monitor.client.use_mock,
         requests_remaining=monitor.client.requests_remaining,
@@ -456,6 +462,7 @@ def _settings_out() -> SettingsOut:
         propline_odds_status=_propline_status("propline_odds"),
         game_line_source=monitor.game_line_source,
         football_extra_leagues=monitor.football_extra_leagues,
+        football_east_enabled=monitor.football_east_enabled,
         oddspapi_key_hint=f"…{op_key[-4:]}" if op_key else None,
         theoddsapi_key_hint=f"…{toa_key[-4:]}" if toa_key else None,
         propline_key_hint=f"…{pl_key[-4:]}" if pl_key else None,
@@ -573,6 +580,7 @@ async def update_settings(body: SettingsIn):
         football_provider=body.football_provider,
         game_line_source=body.game_line_source,
         football_extra_leagues=body.football_extra_leagues,
+        football_east_enabled=body.football_east_enabled,
         telegram_token=body.telegram_token,
         telegram_chat_id=body.telegram_chat_id,
         oddspapi_api_key=(body.oddspapi_api_key.strip() or None)
