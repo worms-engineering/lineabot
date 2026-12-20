@@ -17,7 +17,7 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
 
-from monitor import FAST_LOOP_SPORTS, GAME_LINE_SOURCES, ODDS_PROVIDERS, TennisMonitor
+from monitor import FAST_LOOP_SPORTS, GAME_LINE_SOURCES, ODDS_PROVIDERS, PROPS_DENSE_SECONDS, TennisMonitor
 from propline_odds_client import EXTRA_FOOTBALL
 from settlement import RESULTS_SINCE, Settler, summarize, under_current_rules
 
@@ -100,6 +100,17 @@ async def lifespan(app: FastAPI):
             coalesce=True,
         )
         logger.info("Whale monitor scheduled - every %d seconds", WHALE_REFRESH_SECONDS)
+    # NBA props dense pre-tip window: a cheap tick that scans only when a
+    # tip-off is 15-35 minutes away (lineup news), every PROPS_DENSE_SECONDS.
+    if PROPS_DENSE_SECONDS > 0:
+        scheduler.add_job(
+            monitor.scan_props_dense,
+            trigger=IntervalTrigger(seconds=PROPS_DENSE_SECONDS),
+            id="props-dense",
+            next_run_time=datetime.now(timezone.utc) + timedelta(seconds=10),
+            max_instances=1,
+            coalesce=True,
+        )
     # Betfair money flow: cheap minute tick, calls OddsPapi only at checkpoints.
     scheduler.add_job(
         monitor.scan_money_flow,

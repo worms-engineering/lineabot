@@ -176,6 +176,7 @@ Variabili d'ambiente (le stesse di `backend/.env.example`):
   Rep. Ceca, Croazia, Serbia, Romania, Ucraina, Israele, Cipro, Bulgaria e Slovacchia, lette **sempre da
   OddsPapi** (PropLine non le ha), anche quando le altre quote arrivano da PropLine. Riconosciute per
   tournamentId OddsPapi o nome esatto, sempre dentro il paese. Esiti non calcolati (n/d, come la Serie C)
+- `PROPS_DENSE_SECONDS` / `PROPS_DENSE_FROM` / `PROPS_DENSE_TO` / `PROPS_DENSE_RESERVE` — **scansione fitta pre-palla a due** delle props NBA: tra 35 e 15 minuti dall'inizio (quando escono le formazioni) le props vengono lette ogni 20 s invece che ogni minuto (~40 richieste PropLine in più per orario di inizio); si sospende se alla key props restano meno di 150 richieste. `PROPS_DENSE_SECONDS=0` la spegne.
 - `ODDSPAPI_FLOW_KEY` / `MONEYFLOW_*` — **flussi di denaro Betfair** (pulsante "💰 Betfair"): soldi abbinati
   sull'1X2 del Betfair Exchange internazionale (via OddsPapi, bookmaker `betfair-ex`) per Romania, Serbia e
   Croazia, fotografati a `MONEYFLOW_CHECKPOINTS` minuti dall'inizio (default `90,45,15`; partite con lo

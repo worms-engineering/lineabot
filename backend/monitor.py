@@ -16,6 +16,7 @@ import html
 import statistics
 import logging
 import os
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -125,6 +126,17 @@ PROP_SPORT_KEYS = {"nba_props", "props_nba", "props_seriea", "props_epl", "props
 #   line making a new low still gets through).
 PROPS_PLAYER_COOLDOWN = int(os.environ.get("PROPS_PLAYER_COOLDOWN", str(30 * 60)))
 PROPS_STEAM_BOOK_MOVE = float(os.environ.get("PROPS_STEAM_BOOK_MOVE", "0.08"))
+# Dense pre-tip window for NBA props: starting lineups are out 30 minutes
+# before tip-off and the books reprice in 1-2 minutes (Jaren Jackson Jr.
+# rebounds 2.04 -> 1.59 in ONE 60s tick, 24 min before tip). Between
+# PROPS_DENSE_FROM and PROPS_DENSE_TO minutes before a tip, NBA props are
+# polled every PROPS_DENSE_SECONDS instead of every minute (~+40 PropLine
+# requests per tip-off slot). Skipped while the props key has fewer than
+# PROPS_DENSE_RESERVE requests left today.
+PROPS_DENSE_SECONDS = int(os.environ.get("PROPS_DENSE_SECONDS", "20"))
+PROPS_DENSE_FROM = int(os.environ.get("PROPS_DENSE_FROM", "35"))
+PROPS_DENSE_TO = int(os.environ.get("PROPS_DENSE_TO", "15"))
+PROPS_DENSE_RESERVE = int(os.environ.get("PROPS_DENSE_RESERVE", "150"))
 # Drop alerts are sent before the cross-checks; the cross-checks then have this
 # long to come back and be edited into the message.
 ALERT_CONTEXT_TIMEOUT = 20
@@ -1836,6 +1848,39 @@ class TennisMonitor:
                 f"{esc(str(o['book']))} <b>{o['price']:.2f}</b>" for o in others))
         lines.append(f"da apertura: -{drop_from_open * 100:.1f}%{extra}")
         return "\n".join(lines)
+
+    def props_dense_due(self, now_epoch: float | None = None,
+                        now_mono: float | None = None) -> bool:
+        """True when an NBA tip-off is PROPS_DENSE_TO..PROPS_DENSE_FROM minutes
+        away (from the schedule the props client already caches: zero
+        requests) and the last NBA props fetch is older than the dense step."""
+        if not (self.tracking_enabled and self.props_nba_enabled):
+            return False
+        cl = self.clients.get("propline")
+        if cl is None or not getattr(cl, "api_key", None) or getattr(cl, "quota_exhausted", False):
+            return False
+        left = getattr(cl, "requests_remaining", None)
+        if left is not None and left < PROPS_DENSE_RESERVE:
+            return False
+        hit = (getattr(cl, "_schedule", None) or {}).get("basketball_nba")
+        if not hit:
+            return False
+        now_epoch = time.time() if now_epoch is None else now_epoch
+        lo, hi = now_epoch + PROPS_DENSE_TO * 60, now_epoch + PROPS_DENSE_FROM * 60
+        if not any(lo <= t <= hi for t in hit[1]):
+            return False
+        last = (getattr(cl, "_last_fetch", None) or {}).get("props_nba")
+        now_mono = time.monotonic() if now_mono is None else now_mono
+        # 2s slack so a 20s job never skips a tick by a hair
+        return last is None or now_mono - last >= PROPS_DENSE_SECONDS - 2
+
+    async def scan_props_dense(self) -> bool:
+        """Extra NBA props tick inside the pre-tip window (see PROPS_DENSE_*).
+        Shares the fast loop's lock, so it never overlaps the 60s scan."""
+        if not self.props_dense_due():
+            return False
+        await self.scan_once(sports=("props_nba",), update_state=False)
+        return True
 
     async def scan_money_flow(self) -> int:
         """Betfair money-flow photos (money_flow.py). Team names come from the
