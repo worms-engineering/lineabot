@@ -151,7 +151,7 @@ class Coll:
 
 class DB:
     def __init__(self):
-        for n in ("settings", "alerts", "line_state", "snapshots", "scans", "money_flow"):
+        for n in ("settings", "alerts", "line_state", "snapshots", "scans", "money_flow", "racing"):
             setattr(self, n, Coll())
 
 

@@ -60,6 +60,7 @@ export default function Dashboard() {
   const [snapshot, setSnapshot] = useState(null);
   const [alerts, setAlerts] = useState([]);
   const [flow, setFlow] = useState(null);  // Betfair money-flow photos
+  const [racing, setRacing] = useState(null);  // horse racing steam alerts
   const [results, setResults] = useState(null);
   const loadResults = useCallback(async () => {
     try {
@@ -101,6 +102,7 @@ export default function Dashboard() {
       setSnapshot(snap.data);
       setAlerts(alertsResp.data.alerts || []);
       axios.get(`${API}/moneyflow`).then(r => setFlow(r.data)).catch(() => {});
+      axios.get(`${API}/racing`).then(r => setRacing(r.data)).catch(() => {});
     } catch (e) {
       console.error(e);
     }
@@ -127,6 +129,7 @@ export default function Dashboard() {
       setSnapshot(snap.data);
       setAlerts(alertsResp.data.alerts || []);
       axios.get(`${API}/moneyflow`).then(r => setFlow(r.data)).catch(() => {});
+      axios.get(`${API}/racing`).then(r => setRacing(r.data)).catch(() => {});
       loadResults();
     } catch (e) {
       console.error(e);
@@ -383,6 +386,16 @@ export default function Dashboard() {
     }
   };
 
+  const racingOn = !!status?.racing_enabled;
+  const toggleRacing = async () => {
+    try {
+      await axios.put(`${API}/settings`, { racing_enabled: !racingOn });
+      toast[racingOn ? "info" : "success"](`Ippica ${racingOn ? "disattivata" : "attivata"}`);
+      await loadAll();
+    } catch (e) {
+      toast.error("Errore: " + (e?.response?.data?.detail || e.message));
+    }
+  };
   const flowOn = !!status?.moneyflow_enabled;
   const toggleFlow = async () => {
     try {
@@ -807,6 +820,36 @@ export default function Dashboard() {
                         </span>
                       );
                     })}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <GroupLabel note="Betfair · PropLine">🏇 Ippica</GroupLabel>
+            <div className="grid grid-cols-2 gap-1">
+              <SportToggle testId="racing-toggle" emoji="🏇" label="Cavalli" sub="GB · IE · vincente" on={racingOn} onClick={toggleRacing} tone="#FF9F0A"
+                title="Corse inglesi e irlandesi, ultimi 30 minuti prima della partenza: alert quando un cavallo scende di almeno il 15% sul Betfair Exchange (quota fino a 21) senza che il resto della corsa si muova. Serve la key PropLine · ippica in Settings." />
+            </div>
+            <div className="mt-1 space-y-1" data-testid="racing-panel">
+              {racingOn && racing && !racing.has_key && (
+                <div className="text-[10px] text-[#FF9F0A]">Inserisci in Settings la key PropLine · ippica.</div>
+              )}
+              {racingOn && status?.racing_status && (
+                <div className={`text-[10px] ${status.racing_status.startsWith("✓") ? "text-zinc-500" : "text-[#FF3B30]"}`}>
+                  {status.racing_status}
+                </div>
+              )}
+              {racingOn && (racing?.alerts || []).slice(0, 8).map(a => (
+                <div key={`${a.race_id}-${a.horse}-${a.created_at}`} data-testid="racing-row"
+                  className="text-[10px] leading-snug border border-[#FF9F0A]/40 px-2 py-1">
+                  <div className="flex justify-between gap-2 text-zinc-300">
+                    <span className="truncate">🏇 {a.horse}</span>
+                    <span className="shrink-0 text-zinc-500">
+                      {a.race} · {new Date(a.off * 1000).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                  </div>
+                  <div className="font-mono text-zinc-500">
+                    Betfair {a.open} → <span className="text-[#FF9F0A]">{a.price}</span> (-{Math.round(a.drop * 100)}%)
+                    {a.tab ? ` · TAB ${a.tab}` : ""}
                   </div>
                 </div>
               ))}
@@ -1357,6 +1400,7 @@ function SettingsDialog({ settings, onSaved, customSound, onUploadSound, onReset
   const [proplineKey, setProplineKey] = useState("");
   const [proplineOddsKey, setProplineOddsKey] = useState("");
   const [flowKey, setFlowKey] = useState("");
+  const [racingKey, setRacingKey] = useState("");
   const [checkingPl, setCheckingPl] = useState("");
   // which: "props" (player-props key) or "odds" (Pinnacle game-lines key)
   const checkPropline = async (which = "props") => {
@@ -1397,13 +1441,15 @@ function SettingsDialog({ settings, onSaved, customSound, onUploadSound, onReset
       if (proplineKey.trim()) body.propline_api_key = proplineKey.trim();
       if (proplineOddsKey.trim()) body.propline_odds_api_key = proplineOddsKey.trim();
       if (flowKey.trim()) body.moneyflow_api_key = flowKey.trim();
+      if (racingKey.trim()) body.racing_api_key = racingKey.trim();
       const res = await axios.put(`${API}/settings`, body);
       toast.success("Impostazioni salvate");
       for (const [sent, st, name] of [[body.propline_api_key, res?.data?.propline_status, "PropLine"],
-        [body.propline_odds_api_key, res?.data?.propline_odds_status, "PropLine quote"]]) {
+        [body.propline_odds_api_key, res?.data?.propline_odds_status, "PropLine quote"],
+        [body.racing_api_key, res?.data?.racing_status, "PropLine ippica"]]) {
         if (sent && st) (st.startsWith("✓") ? toast.success : toast.error)(`${name}: ${st}`, { duration: 10000 });
       }
-      setToken(""); setChatId(""); setOddspapiKey(""); setTheoddsapiKey(""); setProplineKey(""); setProplineOddsKey(""); setFlowKey("");
+      setToken(""); setChatId(""); setOddspapiKey(""); setTheoddsapiKey(""); setProplineKey(""); setProplineOddsKey(""); setFlowKey(""); setRacingKey("");
       await onSaved();
       setOpen(false);
     } catch (e) {
@@ -1608,6 +1654,23 @@ function SettingsDialog({ settings, onSaved, customSound, onUploadSound, onReset
             {settings?.moneyflow_key_hint && (
               <div className="text-[10px] uppercase tracking-widest text-[#32D74B]">
                 Key {settings.moneyflow_key_hint}{settings.moneyflow_status ? ` — ${settings.moneyflow_status}` : ""}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-xs uppercase tracking-widest text-zinc-400">PropLine key · ippica</div>
+            <div className="text-[10px] text-zinc-600">Terza key PropLine, solo per le corse di cavalli (GB · IE): legge Betfair ogni minuto mentre una corsa parte entro 30 minuti, circa 500-600 richieste nei giorni pieni. Lascia vuoto per non cambiare.</div>
+            <Input
+              data-testid="settings-racing-key"
+              value={racingKey}
+              onChange={e => setRacingKey(e.target.value)}
+              placeholder="key PropLine"
+              className="rounded-none bg-[#0A0A0A] border-white/20 font-mono"
+            />
+            {settings?.racing_key_hint && (
+              <div className="text-[10px] uppercase tracking-widest text-[#32D74B]">
+                Key {settings.racing_key_hint}{settings.racing_status ? ` — ${settings.racing_status}` : ""}
               </div>
             )}
           </div>

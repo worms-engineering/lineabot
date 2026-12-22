@@ -30,6 +30,7 @@ from propline_odds_client import (EXTRA_FOOTBALL, PropLineOddsClient,
                                   SUPPORTED_SPORTS as PROPLINE_GAME_SPORTS)
 from propline_client import _book_label as pl_book_label
 from money_flow import MoneyFlow
+from racing import Racing
 from telegram_client import TelegramClient
 from key_rotation import generate_oddspapi_key, KeyRotationError
 import prediction_markets as pmk
@@ -411,6 +412,7 @@ class TennisMonitor:
         self.football_east_enabled = True
         # Betfair money flow (Romania/Serbia/Croatia) via OddsPapi, own key
         self.money_flow = MoneyFlow(db, self.telegram)
+        self.racing = Racing(db, self.telegram)
         self.drop_threshold = drop_threshold
         # Football has many more markets/books moving at once than tennis or
         # basketball, which was flooding alerts at the same 5% default -
@@ -494,6 +496,7 @@ class TennisMonitor:
         for c in self.clients.values():
             await c.close()
         await self.money_flow.close()
+        await self.racing.close()
         await self.telegram.close()
 
     async def load_settings(self):
@@ -557,6 +560,10 @@ class TennisMonitor:
                 self.money_flow.enabled = bool(cfg["moneyflow_enabled"])
             if cfg.get("moneyflow_api_key"):
                 self.money_flow.api_key = cfg["moneyflow_api_key"]
+            if "racing_enabled" in cfg:
+                self.racing.enabled = bool(cfg["racing_enabled"])
+            if cfg.get("racing_api_key"):
+                self.racing.api_key = cfg["racing_api_key"]
             if "football_east_enabled" in cfg:
                 self.football_east_enabled = bool(cfg["football_east_enabled"])
             if isinstance(cfg.get("football_extra_leagues"), list):
@@ -637,6 +644,8 @@ class TennisMonitor:
                             football_east_enabled: bool | None = None,
                             moneyflow_enabled: bool | None = None,
                             moneyflow_api_key: str | None = None,
+                            racing_enabled: bool | None = None,
+                            racing_api_key: str | None = None,
                             telegram_token: str | None = None,
                             telegram_chat_id: str | None = None,
                             oddspapi_api_key: str | None = None,
@@ -746,6 +755,12 @@ class TennisMonitor:
         if moneyflow_api_key is not None:
             self.money_flow.api_key = moneyflow_api_key
             update["moneyflow_api_key"] = moneyflow_api_key
+        if racing_enabled is not None:
+            self.racing.enabled = bool(racing_enabled)
+            update["racing_enabled"] = self.racing.enabled
+        if racing_api_key is not None:
+            self.racing.api_key = racing_api_key
+            update["racing_api_key"] = racing_api_key
         if telegram_token is not None:
             self.telegram.token = telegram_token
             update["telegram_token"] = telegram_token
@@ -1881,6 +1896,16 @@ class TennisMonitor:
             return False
         await self.scan_once(sports=("props_nba",), update_state=False)
         return True
+
+    async def scan_racing(self) -> int:
+        """Horse racing steam on Betfair, GB/IE (racing.py)."""
+        if not self.tracking_enabled:
+            return 0
+        try:
+            return await self.racing.tick()
+        except Exception as e:
+            logger.warning("racing scan failed: %s", e)
+            return 0
 
     async def scan_money_flow(self) -> int:
         """Betfair money-flow photos (money_flow.py). Team names come from the

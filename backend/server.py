@@ -17,6 +17,7 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
 
+from racing import INTERVAL as RACING_INTERVAL
 from monitor import FAST_LOOP_SPORTS, GAME_LINE_SOURCES, ODDS_PROVIDERS, PROPS_DENSE_SECONDS, TennisMonitor
 from propline_odds_client import EXTRA_FOOTBALL
 from settlement import RESULTS_SINCE, Settler, summarize, under_current_rules
@@ -111,6 +112,17 @@ async def lifespan(app: FastAPI):
             max_instances=1,
             coalesce=True,
         )
+    # Horse racing (GB/IE, Betfair via PropLine, own key): the tick spends a
+    # request only while a race is due off within RACING_WINDOW_MIN.
+    if RACING_INTERVAL > 0:
+        scheduler.add_job(
+            monitor.scan_racing,
+            trigger=IntervalTrigger(seconds=RACING_INTERVAL),
+            id="racing",
+            next_run_time=datetime.now(timezone.utc) + timedelta(seconds=20),
+            max_instances=1,
+            coalesce=True,
+        )
     # Betfair money flow: cheap minute tick, calls OddsPapi only at checkpoints.
     scheduler.add_job(
         monitor.scan_money_flow,
@@ -183,6 +195,8 @@ class SettingsIn(BaseModel):
     football_east_enabled: bool | None = None
     moneyflow_enabled: bool | None = None
     moneyflow_api_key: str | None = None
+    racing_enabled: bool | None = None
+    racing_api_key: str | None = None
     telegram_token: str | None = None
     telegram_chat_id: str | None = None
     oddspapi_api_key: str | None = None
@@ -223,6 +237,8 @@ class SettingsOut(BaseModel):
     football_east_enabled: bool
     moneyflow_enabled: bool
     moneyflow_status: str | None = None
+    racing_enabled: bool = False
+    racing_status: str | None = None
     providers: list[str]
     telegram_configured: bool
     refresh_minutes: int
@@ -237,6 +253,7 @@ class SettingsOut(BaseModel):
     # Same for the separate PropLine key used for the Pinnacle game lines.
     propline_odds_key_hint: str | None = None
     moneyflow_key_hint: str | None = None
+    racing_key_hint: str | None = None
     propline_odds_status: str | None = None
 
 
@@ -276,6 +293,8 @@ class StatusOut(BaseModel):
     football_east_enabled: bool
     moneyflow_enabled: bool
     moneyflow_status: str | None = None
+    racing_enabled: bool = False
+    racing_status: str | None = None
     # True only while PropLine actually serves the game lines (source set to
     # PropLine AND its key present; otherwise OddsPapi still does).
     game_lines_via_propline: bool = False
@@ -385,6 +404,8 @@ async def get_status():
         football_east_enabled=monitor.football_east_enabled,
         moneyflow_enabled=monitor.money_flow.enabled,
         moneyflow_status=monitor.money_flow.status,
+        racing_enabled=monitor.racing.enabled,
+        racing_status=monitor.racing.status,
         game_lines_via_propline=monitor.game_lines_via_propline,
         use_mock_data=monitor.client.use_mock,
         requests_remaining=monitor.client.requests_remaining,
@@ -487,15 +508,19 @@ def _settings_out() -> SettingsOut:
     pl_key = monitor.clients["propline"].api_key
     plo_key = monitor.clients["propline_odds"].api_key
     mf_key = monitor.money_flow.api_key
+    rc_key = monitor.racing.api_key
     return SettingsOut(
         propline_odds_key_hint=f"…{plo_key[-4:]}" if plo_key else None,
         moneyflow_key_hint=f"…{mf_key[-4:]}" if mf_key else None,
+        racing_key_hint=f"…{rc_key[-4:]}" if rc_key else None,
         propline_odds_status=_propline_status("propline_odds"),
         game_line_source=monitor.game_line_source,
         football_extra_leagues=monitor.football_extra_leagues,
         football_east_enabled=monitor.football_east_enabled,
         moneyflow_enabled=monitor.money_flow.enabled,
         moneyflow_status=monitor.money_flow.status,
+        racing_enabled=monitor.racing.enabled,
+        racing_status=monitor.racing.status,
         oddspapi_key_hint=f"…{op_key[-4:]}" if op_key else None,
         theoddsapi_key_hint=f"…{toa_key[-4:]}" if toa_key else None,
         propline_key_hint=f"…{pl_key[-4:]}" if pl_key else None,
@@ -616,6 +641,8 @@ async def update_settings(body: SettingsIn):
         football_east_enabled=body.football_east_enabled,
         moneyflow_enabled=body.moneyflow_enabled,
         moneyflow_api_key=_clean_key(body.moneyflow_api_key),
+        racing_enabled=body.racing_enabled,
+        racing_api_key=_clean_key(body.racing_api_key),
         telegram_token=body.telegram_token,
         telegram_chat_id=body.telegram_chat_id,
         oddspapi_api_key=(body.oddspapi_api_key.strip() or None)
@@ -630,6 +657,9 @@ async def update_settings(body: SettingsIn):
         pl = monitor.clients.get(name)
         if sent and getattr(pl, "api_key", None) and hasattr(pl, "check_key"):
             await pl.check_key()
+    if body.racing_api_key and monitor.racing.api_key:
+        monitor.racing._schedule = None
+        await monitor.racing._race_times()  # one request: validates the key, loads the race list
     return _settings_out()
 
 
@@ -640,6 +670,15 @@ async def money_flow_recent():
             "status": monitor.money_flow.status,
             "enabled": monitor.money_flow.enabled,
             "has_key": bool(monitor.money_flow.api_key)}
+
+
+@api.get("/racing")
+async def racing_recent():
+    """Horse racing steam alerts of the last 12 h (dashboard panel)."""
+    return {"alerts": await monitor.racing.recent(),
+            "status": monitor.racing.status,
+            "enabled": monitor.racing.enabled,
+            "has_key": bool(monitor.racing.api_key)}
 
 
 @api.post("/propline/check")
