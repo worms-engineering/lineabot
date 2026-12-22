@@ -143,6 +143,9 @@ class Racing:
         self._state: dict[str, dict] = {}
         self.status: str | None = None
         self.requests_remaining: int | None = None
+        # Last odds read, for the dashboard (races tracked now) and to debug
+        # the feed: what was on the board in the window but not tracked, and why.
+        self.board: dict[str, Any] = {}
 
     async def close(self):
         await self._client.aclose()
@@ -200,12 +203,37 @@ class Racing:
         if data is None:
             return 0
         events = data if isinstance(data, list) else (data or {}).get("data") or []
+        races = parse_races(events, now)
         sent = 0
-        for race in parse_races(events, now):
+        for race in races:
             for alert in self.update(race):
                 sent += await self._send(race, alert, now)
+        self.board = self._board(events, races, now)
         self._state = {k: v for k, v in self._state.items() if v["off"] > now - 3600}
         return sent
+
+    def _board(self, events: list, races: list[dict], now: int) -> dict:
+        tracked = {r["id"] for r in races}
+        skipped = []
+        for ev in events:
+            off = _iso_epoch(ev.get("commence_time"))
+            if not off or not (now < off <= now + WINDOW_MIN * 60) or str(ev.get("id")) in tracked:
+                continue
+            name = ev.get("home_team") or ""
+            books = sorted({b.get("key") for b in ev.get("bookmakers") or []})
+            why = ("ippodromo non GB/IE" if venue_country(name, off) is None and not ALL_VENUES
+                   else "nessuna quota Betfair" if BOOK not in books else "meno di 2 cavalli")
+            skipped.append({"race": name, "off": off, "books": books, "why": why})
+        out = []
+        for r in sorted(races, key=lambda r: r["off"]):
+            st = self._state.get(r["id"], {}).get("h", {})
+            runners = sorted(({"name": x["name"], "bf": x["bf"], "tab": x.get("tab"),
+                               "open": st.get(k, {}).get("open")} for k, x in r["runners"].items()),
+                             key=lambda x: x["bf"])
+            out.append({"id": r["id"], "race": r["name"], "country": r["country"], "off": r["off"],
+                        "runners": runners})
+        return {"fetched_at": now, "events": len(events), "races": out,
+                "skipped": sorted(skipped, key=lambda x: x["off"])[:15]}
 
     def update(self, race: dict) -> list[dict]:
         """Feed one tick of a race; returns the horses that steam now."""

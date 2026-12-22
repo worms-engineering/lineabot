@@ -838,6 +838,27 @@ export default function Dashboard() {
                   {status.racing_status}
                 </div>
               )}
+              {racingOn && racing?.has_key && !(racing?.board?.races || []).length && (
+                <div className="text-[10px] text-zinc-600">Nessuna corsa GB/IE in partenza entro 30 minuti.</div>
+              )}
+              {racingOn && (racing?.board?.races || []).map(r => (
+                <div key={r.id} data-testid="racing-race"
+                  className="text-[10px] leading-snug border border-white/10 px-2 py-1">
+                  <div className="flex justify-between gap-2 text-zinc-300">
+                    <span className="truncate">{r.country === "IE" ? "🇮🇪" : "🇬🇧"} {r.race}</span>
+                    <span className="shrink-0 text-zinc-500">
+                      {new Date(r.off * 1000).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })} · {r.runners.length} partenti
+                    </span>
+                  </div>
+                  <div className="font-mono text-zinc-500 truncate">
+                    {r.runners.slice(0, 4).map(x => (
+                      <span key={x.name} className="mr-2">
+                        {x.name} {x.bf}{x.open && x.open !== x.bf ? (x.bf < x.open ? "↓" : "↑") : ""}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))}
               {racingOn && (racing?.alerts || []).slice(0, 8).map(a => (
                 <div key={`${a.race_id}-${a.horse}-${a.created_at}`} data-testid="racing-row"
                   className="text-[10px] leading-snug border border-[#FF9F0A]/40 px-2 py-1">

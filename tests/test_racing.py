@@ -110,6 +110,15 @@ async def main():
     check(len(odds_calls) == 4 and sent == 1, "race in the window: one odds request per tick, one alert")
     check(tg.sent and "Bravo" in tg.sent[-1] and "Betfair 6 → <b>4.8</b>" in tg.sent[-1]
           and "Southwell R7" in tg.sent[-1] and "Favorito: Alpha @3" in tg.sent[-1], "telegram text")
+    b = R.board
+    check(b["races"] and b["races"][0]["race"] == "Southwell R7" and b["races"][0]["runners"][0]["name"] == "Alpha"
+          and b["races"][0]["runners"][1]["open"] == 6.0, "board: tracked race, runners by price, with anchor")
+    state["odds"] = [race("1", "Southwell R7", NOW + 20 * 60, base),
+                     race("9", "Flemington R2", NOW + 10 * 60, {"Zed": 2.0, "Yan": 3.0})]
+    R._last_fetch = None
+    await R.tick(NOW + 4 * 60)
+    check(R.board["skipped"] and R.board["skipped"][0]["race"] == "Flemington R2"
+          and R.board["skipped"][0]["why"] == "ippodromo non GB/IE", "board: skipped races and why")
     docs = await R.recent()
     check(len(docs) == 1 and docs[0]["horse"] == "Bravo" and docs[0]["telegram_ok"], "alert stored for the dashboard")
     n = len(calls)
@@ -141,7 +150,7 @@ async def main():
     check(seen == [f"{rc.BASE_URL}/sports/horse_racing/events"] and out.racing_status.startswith("✓"),
           "saving the key validates it with one request")
     r = await server.racing_recent()
-    check(r["has_key"] and r["enabled"] and r["alerts"] == [], "GET /racing")
+    check(r["has_key"] and r["enabled"] and r["alerts"] == [] and r["board"]["races"] == [], "GET /racing")
     report()
 
 

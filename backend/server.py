@@ -675,7 +675,11 @@ async def money_flow_recent():
 @api.get("/racing")
 async def racing_recent():
     """Horse racing steam alerts of the last 12 h (dashboard panel)."""
+    now = int(datetime.now(timezone.utc).timestamp())
+    board = monitor.racing.board
+    board = {**board, "races": [r for r in board.get("races") or [] if r["off"] > now]}
     return {"alerts": await monitor.racing.recent(),
+            "board": board,
             "status": monitor.racing.status,
             "enabled": monitor.racing.enabled,
             "has_key": bool(monitor.racing.api_key)}
