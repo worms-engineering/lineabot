@@ -11,8 +11,8 @@ import racing as rc
 import monitor as mon
 import server
 
-# 15:00 UTC on a winter day = 15:00 UK
-NOW = int(datetime(2026, 12, 22, 14, 40, tzinfo=timezone.utc).timestamp())
+# today at 14:40 UTC: UK afternoon, and never older than the 12 h kept by recent()
+NOW = int(datetime.now(timezone.utc).replace(hour=14, minute=40, second=0, microsecond=0).timestamp())
 
 
 def am(dec):
@@ -41,10 +41,10 @@ check(rc.venue_country("Ascot R5", aus_night) is None and rc.venue_country("Asco
 
 # ---- parse
 evs = [race("1", "Southwell R7", NOW + 20 * 60, {"Alpha": 3.0, "Bravo": 5.0, "Charlie": 8.0}),
-       race("2", "Southwell R8", NOW + 50 * 60, {"Delta": 2.0, "Echo": 4.0}),
+       race("2", "Southwell R8", NOW + 80 * 60, {"Delta": 2.0, "Echo": 4.0}),
        race("3", "Flemington R4", NOW + 10 * 60, {"Foxtrot": 2.0, "Golf": 4.0})]
 rs = rc.parse_races(evs, NOW)
-check([r["id"] for r in rs] == ["1"], "only GB/IE races off within 30 min")
+check([r["id"] for r in rs] == ["1"], "only GB/IE races off within 60 min")
 check(rs[0]["runners"]["bravo"]["bf"] == 5.0, "American odds converted to decimal")
 
 
@@ -55,13 +55,13 @@ def tick(r, bf, tab=None):
 base = {"Alpha": 3.0, "Bravo": 6.0, "Charlie": 8.0, "Delta": 10.0}
 R = rc.Racing(DB(), TG(), api_key="K")
 check(tick(R, base) == [] and tick(R, base) == [], "first two readings: anchor only")
-check(tick(R, {**base, "Bravo": 5.5}) == [], "-8%: below the 15% threshold")
+check(tick(R, {**base, "Bravo": 5.5}) == [], "6.0 -> 5.5 (+1.5 points): below the threshold")
 out = tick(R, {**base, "Bravo": 4.8}, tab={"Bravo": 5.0})
 check(len(out) == 1 and out[0]["horse"] == "Bravo" and out[0]["open"] == 6.0 and abs(out[0]["drop"] - 0.2) < 0.01,
       "Bravo 6.0 -> 4.8 (-20%) on Betfair: alert")
 check(tick(R, {**base, "Bravo": 4.6}) == [], "slightly lower again: no repeat")
 out = tick(R, {**base, "Bravo": 4.0})
-check(len(out) == 1 and out[0]["realert"], "new low 15% below the last alert: re-alert")
+check(len(out) == 1 and out[0]["realert"], "another +4 points from the last alert: re-alert")
 
 R = rc.Racing(DB(), TG(), api_key="K")
 for _ in range(3):
@@ -77,6 +77,8 @@ check(tick(R, {"Alpha": 2.4, "Bravo": 4.9, "Charlie": 6.5}) == [],
 out = tick(R, {"Alpha": 2.4, "Bravo": 4.0, "Charlie": 6.5})
 check(len(out) == 1 and out[0]["open"] == 4.9, "...steam after the non-runner measured from the new anchor")
 
+check(rc.steamed(3.0, 2.75) and not rc.steamed(19.5, 15.0) and not rc.steamed(1.5, 1.42),
+      "points, not %: 3.0 -> 2.75 counts, 19.5 -> 15 and 1.5 -> 1.42 do not")
 R = rc.Racing(DB(), TG(), api_key="K")
 lb = {**base, "Echo": 30.0}
 for _ in range(3):
@@ -95,9 +97,9 @@ async def main():
         return Resp(copy.deepcopy(state["events"] if url.endswith("/events") else state["odds"]))
 
     R._client.get = get
-    state["events"] = [race("1", "Southwell R7", NOW + 50 * 60, {})]
+    state["events"] = [race("1", "Southwell R7", NOW + 70 * 60, {})]
     check(await R.tick(NOW) == 0 and calls == [f"{rc.BASE_URL}/sports/horse_racing/events"],
-          "race off in 50 min: schedule read, no odds request")
+          "race off in 70 min: schedule read, no odds request")
     state["events"] = [race("1", "Southwell R7", NOW + 20 * 60, {})]
     R._schedule = None
     seq = [base, base, base, {**base, "Bravo": 4.8}]

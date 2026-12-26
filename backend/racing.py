@@ -14,15 +14,17 @@ never eats the NBA props or the game-line quota):
 - while a GB/IE race is due off within WINDOW_MIN minutes, ONE bulk /odds
   request per tick (every RACING_INTERVAL s) reads every race on the board;
 - each horse's Betfair price is anchored on its second reading (the first is
-  often a thin, unformed market) and alerts once it has shortened by
-  >= DROP from that anchor, at a price <= MAX_PRICE (longshots move on
-  nothing), with at least 3 readings;
+  often a thin, unformed market) and alerts once its implied probability
+  (1/price) has gained >= POINTS from that anchor AND the price is down
+  >= DROP, at a price <= MAX_PRICE, with at least 3 readings. Points, not a
+  flat %: 3.0 -> 2.6 is +5.1 points and matters, 19.5 -> 15 is +1.5 and is
+  mostly noise (the first rule, a flat -15%, did the opposite);
 - non-runners: when a horse leaves the board every other price shortens
   (Rule 4), so a race whose runner count falls is re-anchored, and a horse
   only alerts when the rest of the race has NOT moved with it (median drop of
   the other runners < MARKET_GUARD);
-- a horse that already alerted re-alerts only at a new low a further DROP
-  below its last alert price.
+- a horse that already alerted re-alerts only after a further POINTS + DROP
+  from its last alert price.
 State lives in memory (a restart just re-anchors); alerts are kept in
 db.racing for the dashboard panel.
 """
@@ -47,9 +49,10 @@ logger = logging.getLogger(__name__)
 BASE_URL = "https://api.prop-line.com/v1"
 SPORT_KEY = "horse_racing"
 BOOK, CONFIRM_BOOK = "betfair_ex", "tab_au"
-WINDOW_MIN = int(os.environ.get("RACING_WINDOW_MIN", "30"))
+WINDOW_MIN = int(os.environ.get("RACING_WINDOW_MIN", "60"))
 INTERVAL = int(os.environ.get("RACING_INTERVAL", "60"))
-DROP = float(os.environ.get("RACING_DROP", "0.15"))
+POINTS = float(os.environ.get("RACING_POINTS", "2.5")) / 100  # implied-probability points
+DROP = float(os.environ.get("RACING_DROP", "0.08"))
 MAX_PRICE = float(os.environ.get("RACING_MAX_PRICE", "21"))
 MARKET_GUARD = float(os.environ.get("RACING_MARKET_GUARD", "0.05"))
 SCHEDULE_TTL = float(os.environ.get("RACING_SCHEDULE_TTL", str(30 * 60)))
@@ -129,6 +132,12 @@ def parse_races(events: list, now: int, window_min: int = WINDOW_MIN) -> list[di
             races.append({"id": str(ev.get("id")), "name": name, "country": country or "?",
                           "off": off, "runners": runners})
     return races
+
+
+def steamed(from_price: float, price: float) -> bool:
+    """Shortened enough to matter: probability points AND a minimum % drop."""
+    return (1 / price - 1 / from_price >= POINTS - 1e-9
+            and (from_price - price) / from_price >= DROP - 1e-9)
 
 
 class Racing:
@@ -256,17 +265,17 @@ class Racing:
         out = []
         for k, r in runners.items():
             h = st["h"][k]
-            if h["obs"] < 3 or drops[k] < DROP or r["bf"] > MAX_PRICE:
+            if h["obs"] < 3 or r["bf"] > MAX_PRICE or not steamed(h["open"], r["bf"]):
                 continue
             others = [d for o, d in drops.items() if o != k]
             if others and statistics.median(others) >= MARKET_GUARD:
                 continue  # the whole race moved: market reshaping, not steam on this horse
             last = h.get("last_alert")
-            if last and r["bf"] > last * (1 - DROP):
+            if last and not steamed(last, r["bf"]):
                 continue
             h["last_alert"] = r["bf"]
             out.append({"key": k, "horse": r["name"], "open": h["open"], "price": r["bf"],
-                        "drop": drops[k], "tab_open": h.get("tab_open"), "tab": r.get("tab"),
+                        "drop": drops[k], "points": 1 / r["bf"] - 1 / h["open"], "tab_open": h.get("tab_open"), "tab": r.get("tab"),
                         "realert": bool(last)})
         return out
 
@@ -307,7 +316,8 @@ def format_message(doc: dict, now: int) -> str:
         f"{flag} {doc['race']} · partenza {_hhmm(doc['off'])} (tra {mins} min) · {doc['runners']} partenti",
         "",
         f"➡️ <b>{doc['horse']}</b> vincente",
-        f"Betfair {doc['open']:g} → <b>{doc['price']:g}</b> (-{doc['drop']:.0%})",
+        f"Betfair {doc['open']:g} → <b>{doc['price']:g}</b> (-{doc['drop']:.0%}, +{doc['points'] * 100:.1f} punti di probabilità)",
+        f"Ha senso solo se il tuo book paga più di <b>{doc['price']:g}</b>",
     ]
     if doc.get("tab"):
         tab = (f"{doc['tab_open']:g} → {doc['tab']:g}" if doc.get("tab_open") and doc["tab_open"] != doc["tab"]

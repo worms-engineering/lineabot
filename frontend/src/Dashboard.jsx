@@ -827,7 +827,7 @@ export default function Dashboard() {
             <GroupLabel note="Betfair · PropLine">🏇 Ippica</GroupLabel>
             <div className="grid grid-cols-2 gap-1">
               <SportToggle testId="racing-toggle" emoji="🏇" label="Cavalli" sub="GB · IE · vincente" on={racingOn} onClick={toggleRacing} tone="#FF9F0A"
-                title="Corse inglesi e irlandesi, ultimi 30 minuti prima della partenza: alert quando un cavallo scende di almeno il 15% sul Betfair Exchange (quota fino a 21) senza che il resto della corsa si muova. Serve la key PropLine · ippica in Settings." />
+                title="Corse inglesi e irlandesi, ultimi 60 minuti prima della partenza: alert quando un cavallo guadagna almeno 2,5 punti di probabilità sul Betfair Exchange (es. 3,0 → 2,76 oppure 10 → 8; quota fino a 21) senza che il resto della corsa si muova. Serve la key PropLine · ippica in Settings." />
             </div>
             <div className="mt-1 space-y-1" data-testid="racing-panel">
               {racingOn && racing && !racing.has_key && (
@@ -839,7 +839,7 @@ export default function Dashboard() {
                 </div>
               )}
               {racingOn && racing?.has_key && !(racing?.board?.races || []).length && (
-                <div className="text-[10px] text-zinc-600">Nessuna corsa GB/IE in partenza entro 30 minuti.</div>
+                <div className="text-[10px] text-zinc-600">Nessuna corsa GB/IE in partenza entro 60 minuti.</div>
               )}
               {racingOn && (racing?.board?.races || []).map(r => (
                 <div key={r.id} data-testid="racing-race"
@@ -1681,7 +1681,7 @@ function SettingsDialog({ settings, onSaved, customSound, onUploadSound, onReset
 
           <div className="space-y-2">
             <div className="text-xs uppercase tracking-widest text-zinc-400">PropLine key · ippica</div>
-            <div className="text-[10px] text-zinc-600">Terza key PropLine, solo per le corse di cavalli (GB · IE): legge Betfair ogni minuto mentre una corsa parte entro 30 minuti, circa 500-600 richieste nei giorni pieni. Lascia vuoto per non cambiare.</div>
+            <div className="text-[10px] text-zinc-600">Terza key PropLine, solo per le corse di cavalli (GB · IE): legge Betfair ogni minuto mentre una corsa parte entro 60 minuti, circa 500-650 richieste nei giorni pieni. Lascia vuoto per non cambiare.</div>
             <Input
               data-testid="settings-racing-key"
               value={racingKey}
